@@ -5,6 +5,8 @@ from contextlib import asynccontextmanager
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -25,9 +27,10 @@ ERROR_HINTS = {
     404: "这个链接可能已经过期，或者内容已被删除或转移。",
     405: "这个地址不接受当前的请求方式。请从页面上的按钮或链接重新进入。",
     409: "数据在提交前已经被修改。刷新页面确认最新状态后再试一次。",
+    422: "链接里的参数格式不对。请从页面上的按钮或链接重新进入，不要手工改动地址。",
     500: "服务器遇到了意外错误，本次请求没有写入数据。可以稍后重试。",
 }
-ERROR_TITLES = {404: "页面不存在", 405: "请求方式不支持", 429: "操作太频繁"}
+ERROR_TITLES = {404: "页面不存在", 405: "请求方式不支持", 422: "请求无法处理", 429: "操作太频繁"}
 
 
 def _render_error(request: Request, status: int, title: str, message: str):
@@ -133,6 +136,22 @@ async def handle_http_error(request: Request, exc: StarletteHTTPException):
     return _render_error(request, exc.status_code, title, message)
 
 
+@app.exception_handler(RequestValidationError)
+async def handle_validation_error(request: Request, exc: RequestValidationError):
+    """路径/查询参数没通过类型校验时，也走站内的错误页，别回 FastAPI 的原生 JSON。"""
+    if request.url.path.startswith("/api/"):
+        # errors() 可能带上不可序列化的值（比如请求体里的原始对象），走一遍编码器兜底
+        return JSONResponse({"detail": jsonable_encoder(exc.errors())}, status_code=422)
+    if request.url.path.startswith("/static/"):
+        return PlainTextResponse("Not Found", status_code=404)
+    return _render_error(
+        request,
+        422,
+        "请求无法处理",
+        "这个地址带的参数不对，链接可能被改过，或者内容已经变了。",
+    )
+
+
 @app.exception_handler(Exception)
 async def handle_unexpected_error(request: Request, exc: Exception):
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
@@ -234,6 +253,7 @@ from .routers import (  # noqa: E402
     imports,
     knowledge_points,
     mcp,
+    nebula,
     onboarding,
     reviews,
     search,
@@ -258,6 +278,7 @@ app.include_router(capture.router)
 app.include_router(courses.router)
 app.include_router(conversations.router)
 app.include_router(knowledge_points.router)
+app.include_router(nebula.router)
 app.include_router(groups.router)
 app.include_router(tags.router)
 app.include_router(imports.router)

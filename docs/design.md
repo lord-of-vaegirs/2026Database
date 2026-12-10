@@ -47,7 +47,7 @@ Mermaid 版本见 [er.mmd](er.mmd)，便于在支持 Mermaid 的编辑器中查�
 
 ## 3. 关系模式
 
-28 张表全部位于 `app` schema（12 张基线表 + 迁移新增的 `review_logs`、`api_tokens`、`tag_edges`、`audit_log`、`user_onboarding`、`knowledge_mastery`、`quiz_attempts`、`ai_settings`、`course_materials` 等）。迁移 008 只为观测页条件安装 `pg_stat_statements` 并授权，不新增表；迁移 010 只记录新手指南的收起/重新开始状态，四步进度仍按业务表实时计算；迁移 013 增加会话分类与掌握度、答题记录；迁移 014 增加部署级 AI 供应商配置；迁移 016 增加课程教材与已保存问答资料。
+31 张表全部位于 `app` schema（12 张基线表 + 迁移新增的 `review_logs`、`api_tokens`、`tag_edges`、`audit_log`、`user_onboarding`、`knowledge_mastery`、`quiz_attempts`、`ai_settings`、`course_materials` 等）。迁移 008 只为观测页条件安装 `pg_stat_statements` 并授权，不新增表；迁移 010 只记录新手指南的收起/重新开始状态，四步进度仍按业务表实时计算；迁移 013 增加会话分类与掌握度、答题记录；迁移 014 增加部署级 AI 供应商配置；迁移 016 增加课程教材与已保存问答资料。
 
 ### 3.1 用户 `users`
 
@@ -403,6 +403,38 @@ Mermaid 版本见 [er.mmd](er.mmd)，便于在支持 Mermaid 的编辑器中查�
 
 索引 `course_materials_course_idx(course_id, id DESC)` 服务课程资料列表。写入由应用层校验课程 `editor` 角色；理论答疑检索时只读取 `app.can_read_course(course_id, user_id)` 为真的行，因此课程成员共享教材与已保存问答，群组共享课程也同样生效。回答入库使用 `ON CONFLICT (source_message_id) DO NOTHING` 保证幂等。
 
+### 3.27 群组讨论 `group_posts`（迁移 017）
+
+| 列 | 类型 | 约束 |
+| --- | --- | --- |
+| id | bigint | PK |
+| group_id | bigint | NOT NULL，FK → study_groups(id) ON DELETE CASCADE |
+| author_id | bigint | NOT NULL，FK → users(id) ON DELETE CASCADE |
+| parent_id | bigint | FK → group_posts(id) ON DELETE CASCADE；为空是主帖 |
+| content | text | NOT NULL；`btrim` 后非空，且不超过 4000 字符 |
+| created_at / updated_at | timestamptz | 默认 `now()`；更新由触发器刷新 |
+
+索引 `group_posts_group_idx(group_id, created_at DESC, id DESC)` 服务群组页的倒序列表，`group_posts_parent_idx` 与 `group_posts_author_idx` 服务回复归集与“我发过的帖”。触发器 `trg_group_posts_member` 调用 `app.check_group_post()`：校验作者是群成员、`parent_id` 指向同群主帖（回复不得再被回复）；`trg_group_posts_updated_at` 刷新 `updated_at`。
+
+### 3.28 群内 AI `group_ai_sessions` / `group_ai_messages`（迁移 017）
+
+| 列 | 类型 | 约束 |
+| --- | --- | --- |
+| group_ai_sessions.id | bigint | PK |
+| group_ai_sessions.group_id | bigint | NOT NULL，FK → study_groups(id) ON DELETE CASCADE |
+| group_ai_sessions.created_by | bigint | NOT NULL，FK → users(id) ON DELETE CASCADE |
+| group_ai_sessions.title | text | NOT NULL；`btrim` 后非空，应用层限 120 字符 |
+| group_ai_messages.id | bigint | PK |
+| group_ai_messages.session_id | bigint | NOT NULL，FK → group_ai_sessions(id) ON DELETE CASCADE |
+| group_ai_messages.group_id | bigint | NOT NULL，FK → study_groups(id) ON DELETE CASCADE |
+| group_ai_messages.author_id | bigint | FK → users(id) ON DELETE SET NULL；`assistant` 消息为空 |
+| group_ai_messages.sender | text | `user` / `assistant` |
+| group_ai_messages.content | text | NOT NULL；`btrim` 后非空 |
+
+`group_ai_messages` 冗余 `group_id`，使“我所在群组的问答”能由 `app.is_group_member` 一次过滤，不必回连会话表。索引 `group_ai_sessions_group_idx`、`group_ai_messages_session_idx`、`group_ai_messages_group_idx` 分别服务群组页会话列表、会话内消息与跨组问答视图。触发器 `trg_group_ai_sessions_member` / `trg_group_ai_messages_member` 校验创建人、提问人是群成员且消息与会话同群，`trg_group_ai_sessions_updated_at` 刷新会话 `updated_at`。
+
+AI 回答的上下文只由“这个群组已共享的内容”拼装：共享会话的消息、共享课程带出的会话、共享课程资料与共享知识点。服务层先用 `app.can_read_conversation` / `app.can_read_course` 过滤，再截断到 6000 字符、10 条片段，因此组员在群组之外无权访问的内容不会经 AI 泄漏。调用沿用部署级 AI 设置（`tutor_service.chat_completion`）；未配置云端模型时走离线规则回答，页面标注当前模式。
+
 ## 4. 范式分析
 
 ### 4.1 第一范式（1NF）
@@ -599,9 +631,23 @@ AI 建议本身不建表：它是用户点击保存前的草稿，只存在于�
 
 `/admin/observability` 读取 `pg_stat_database`、`pg_stat_io`、`pg_stat_user_tables`、`pg_stat_user_indexes` 与可选的 `pg_stat_statements`，只做聚合与展示。页面没有 SQL 输入框；执行计划仅接受 4 个白名单键，使用 `EXPLAIN (FORMAT JSON)` 估算而不执行。慢查询只保留 SELECT/WITH/INSERT/UPDATE/DELETE，并排除 `pg_stat_statements` 与 `EXPLAIN` 自身。迁移 008 在扩展可用时条件创建 `pg_stat_statements`，`ls_app` 通过 `pg_read_all_stats` 读取集群统计；未预加载扩展时页面降级，不影响其他管理功能。管理员因此能判断“库是否健康”，但不能借观测页读取消息或批注正文。
 
+### 7.6 群组权限
+
+群组权限由 `SECURITY DEFINER` 的 `app.is_group_member(group_id, user_id)` 与 `app.group_role(group_id, user_id)` 提供，服务层与 t2s 视图复用同一份判断，不各写一套。
+
+| 操作 | leader | member | 非成员 / admin |
+| --- | --- | --- | --- |
+| 查看群组、成员、共享内容、讨论、群内 AI | ✓ | ✓ | ✗ |
+| 发帖与回复 | ✓ | ✓ | ✗ |
+| 删除自己的帖，删除本群任意帖 | ✓ | 仅自己的 | ✗ |
+| 开 AI 会话、在群里提问 | ✓ | ✓ | ✗ |
+| 编辑群组、增删成员、共享或撤销共享、删除群组 | ✓ | ✗ | ✗ |
+
+三层防护与课程一致：服务层 `require_member` / `require_leader`，应用层查询带 `app.is_group_member` 或成员表连接，数据库层由迁移 017 的三个触发器拒绝非成员写入和跨群关联。讨论与 AI 消息因此不会被非成员读到，也不会被绕过服务层的直接写入污染。
+
 ## 8. Text2SQL 权限视图
 
-`sql/views.sql` 定义了 18 个 `t2s` 视图，全部使用 `WITH (security_barrier = true)`，以视图属主（postgres）权限读取 `app` 基表，`t2s_reader` 只被授予这些视图的 `SELECT`。
+`sql/views.sql` 定义了 25 个 `t2s` 视图，全部使用 `WITH (security_barrier = true)`，以视图属主（postgres）权限读取 `app` 基表，`t2s_reader` 只被授予这些视图的 `SELECT`。
 
 | 视图 | 内容 |
 | --- | --- |
@@ -623,6 +669,13 @@ AI 建议本身不建表：它是用户点击保存前的草稿，只存在于�
 | `v_my_theory_conversations` | 理论对话：课程、平台、消息数与标签 |
 | `v_my_quiz_conversations` | 出题对话：消息数、已答题数、平均分与最近作答时间 |
 | `v_my_knowledge_mastery` | 当前用户各课程知识点的 1–10 分掌握度 |
+| `v_my_knowledge_points` | 可访问课程下的知识点与所属课程 |
+| `v_my_imported_conversations` | 我导入的会话及其课程归类 |
+| `v_my_groups` | 我所在群组的名称、角色与成员数 |
+| `v_my_group_members` | 我所在群组的成员名单 |
+| `v_my_group_mastery` | 组内掌握度聚合，只给聚合值、隐藏个人分数 |
+| `v_my_group_posts` | 我所在群组的讨论主帖与回复 |
+| `v_my_group_ai_messages` | 我所在群组的 AI 问答记录 |
 
 用户身份通过事务内的 `set_config('app.user_id', <id>, true)` 注入；`nullif(current_setting('app.user_id', true), '')::bigint` 在未设置时返回 NULL，视图返回 0 行。`t2s_reader` 的角色级设置：
 
@@ -635,7 +688,7 @@ ALTER ROLE t2s_reader SET lock_timeout = '2s';
 
 `t2s_reader` 对 `app` schema 没有任何基线权限，因此即使 SQL 守卫被绕过，也无法读取基表或执行写操作。
 
-应用层的 SQL 守卫以 `sqlglot` 的 PostgreSQL AST 为主：只接受单条 SELECT/WITH/UNION，遍历语法树拒绝嵌套 DML、`SELECT INTO`、`FOR UPDATE`、表函数和 `pg_*` / `lo_*` / `dblink` 等函数；所有 `FROM` / `JOIN` 对象必须属于 18 个 `t2s` 视图或当前语句定义的 CTE。正则黑名单保留为第二层，匹配前先屏蔽字符串字面量与引用标识符，避免正文关键词误伤。
+应用层的 SQL 守卫以 `sqlglot` 的 PostgreSQL AST 为主：只接受单条 SELECT/WITH/UNION，遍历语法树拒绝嵌套 DML、`SELECT INTO`、`FOR UPDATE`、表函数和 `pg_*` / `lo_*` / `dblink` 等函数；所有 `FROM` / `JOIN` 对象必须属于 25 个 `t2s` 视图或当前语句定义的 CTE。正则黑名单保留为第二层，匹配前先屏蔽字符串字面量与引用标识符，避免正文关键词误伤。
 
 守卫通过后先做执行计划预检：在同一只读角色下执行 `EXPLAIN (FORMAT JSON)`，不实际取数；根节点 `Total Cost` 超过 500000 或 `Plan Rows` 超过 200000 时拒绝，预检超时 1 秒。阈值可通过 `TEXT2SQL_MAX_COST`、`TEXT2SQL_MAX_EST_ROWS` 调整，预检拒绝写入 `text2sql_log.status = 'rejected'`。
 
@@ -728,5 +781,5 @@ v1 的基线结构保存在 `sql/schema.sql`。v2 起所有结构变更以编号
 - `000_baseline` 表示 `schema.sql` 已应用，它不对应迁移文件；旧库首次执行迁移时自动补记。
 - 每个迁移在单独事务中执行，失败整体回滚且不写版本记录。
 - 初始化顺序为 `schema.sql → migrations → views.sql → roles.sql`，保证 `t2s` 视图始终基于最新结构创建。
-- 业务表仍集中在 `app` schema（28 张，含审计表、引导状态、掌握度、答题记录、AI 设置与课程资料），迁移登记表放在独立的 `meta` schema，不参与业务计数与权限视图。
-- 当前迁移：`001_add_review_logs`（复习事件流水）、`002_add_annotation_event_id`（批注客户端事件 ID）、`003_add_api_tokens`（采集令牌）、`004_add_message_embeddings`（可选向量）、`005_add_tag_edges`（知识先修关系）、`006_add_token_scopes`（令牌作用域）、`007_add_audit_log`（审计历史与通用触发器）、`008_add_observability`（观测扩展）、`009_add_fsrs_state`（FSRS 状态）、`010_user_onboarding`（新手指南状态）、`011_extend_platforms`（Codex / opencode 来源平台）、`012_enforce_course_owner`（成员级 owner 延迟约束触发器）、`013_add_knowledge_mastery_and_tutor`（会话分类、掌握度与答题记录）、`014_add_ai_settings`（部署级 AI 供应商配置）、`015_add_groups_and_knowledge_points`（群组共享、课程级知识点、掌握度换键）、`016_course_materials`（课程教材与已保存问答资料）。
+- 业务表仍集中在 `app` schema（31 张，含审计表、引导状态、掌握度、答题记录、AI 设置、课程资料、群组讨论与群内 AI），迁移登记表放在独立的 `meta` schema，不参与业务计数与权限视图。
+- 当前迁移：`001_add_review_logs`（复习事件流水）、`002_add_annotation_event_id`（批注客户端事件 ID）、`003_add_api_tokens`（采集令牌）、`004_add_message_embeddings`（可选向量）、`005_add_tag_edges`（知识先修关系）、`006_add_token_scopes`（令牌作用域）、`007_add_audit_log`（审计历史与通用触发器）、`008_add_observability`（观测扩展）、`009_add_fsrs_state`（FSRS 状态）、`010_user_onboarding`（新手指南状态）、`011_extend_platforms`（Codex / opencode 来源平台）、`012_enforce_course_owner`（成员级 owner 延迟约束触发器）、`013_add_knowledge_mastery_and_tutor`（会话分类、掌握度与答题记录）、`014_add_ai_settings`（部署级 AI 供应商配置）、`015_add_groups_and_knowledge_points`（群组共享、课程级知识点、掌握度换键）、`016_course_materials`（课程教材与已保存问答资料）、`017_group_discussions_and_ai`（群组讨论与群内 AI 会话）。

@@ -666,3 +666,48 @@ JOIN app.study_groups g ON g.id = gm.group_id
 JOIN app.users u ON u.id = gm.user_id
 CROSS JOIN me
 WHERE app.is_group_member(gm.group_id, me.uid);
+
+-- 当前用户所在群组的讨论帖（含回复，仅同组成员可见）
+CREATE OR REPLACE VIEW t2s.v_my_group_posts WITH (security_barrier = true) AS
+WITH me AS (
+    SELECT nullif(current_setting('app.user_id', true), '')::bigint AS uid
+)
+SELECT p.id AS post_id,
+       p.group_id,
+       g.name AS group_name,
+       p.parent_id,
+       p.content,
+       p.created_at,
+       p.updated_at,
+       p.author_id,
+       u.display_name AS author_name,
+       (p.author_id = me.uid) AS is_mine,
+       (SELECT count(*) FROM app.group_posts r WHERE r.parent_id = p.id) AS reply_count
+FROM app.group_posts p
+JOIN app.study_groups g ON g.id = p.group_id
+JOIN app.users u ON u.id = p.author_id
+CROSS JOIN me
+WHERE app.is_group_member(p.group_id, me.uid);
+
+-- 当前用户所在群组的 AI 会话消息（仅同组成员可见）
+CREATE OR REPLACE VIEW t2s.v_my_group_ai_messages WITH (security_barrier = true) AS
+WITH me AS (
+    SELECT nullif(current_setting('app.user_id', true), '')::bigint AS uid
+)
+SELECT m.id AS message_id,
+       m.session_id,
+       s.title AS session_title,
+       m.group_id,
+       g.name AS group_name,
+       m.sender,
+       m.content,
+       m.created_at,
+       m.author_id,
+       u.display_name AS author_name,
+       (m.author_id = me.uid) AS is_mine
+FROM app.group_ai_messages m
+JOIN app.group_ai_sessions s ON s.id = m.session_id
+JOIN app.study_groups g ON g.id = m.group_id
+LEFT JOIN app.users u ON u.id = m.author_id
+CROSS JOIN me
+WHERE app.is_group_member(m.group_id, me.uid);

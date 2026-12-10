@@ -111,7 +111,7 @@ SELECT count(*) FROM pg_tables WHERE schemaname = 'app';
 
 **口播**：
 
-> 逻辑设计落到 17 张表：15 张业务表，加审计表 `audit_log` 和引导状态表 `user_onboarding`。核心表用单列代理键，关联表用复合主键。
+> 逻辑设计落到 31 张表：29 张业务表，加审计表 `audit_log` 和引导状态表 `user_onboarding`。核心表用单列代理键，关联表用复合主键。
 >
 > 范式上做到 3NF：会话不冗余属主，消息不冗余课程和来源；表里不存可派生计数，统计全部实时 `count(*)`。
 >
@@ -184,7 +184,7 @@ SELECT count(*) FROM pg_tables WHERE schemaname = 'app';
 >
 > 同一个 `t2s.v_my_course_stats`，设置 `app.user_id = alice` 看到 5 门课，设置成 bob 只看到 2 门：数据库课程 viewer、操作系统课程 editor。过滤在视图内部完成，不依赖前端拼 WHERE。
 >
-> Text2SQL 用 `t2s_reader` 执行，它对 `app` schema 没有权限，只能读 18 个 `t2s` 视图，所以模型即使生成越权 SQL 也拿不到别人的数据。我们还做了 RLS 对比实验，用同一规则验证数据库层过滤。
+> Text2SQL 用 `t2s_reader` 执行，它对 `app` schema 没有权限，只能读 25 个 `t2s` 视图，所以模型即使生成越权 SQL 也拿不到别人的数据。我们还做了 RLS 对比实验，用同一规则验证数据库层过滤。
 >
 > 管理员只看到聚合计数和结构变更审计，不读取会话正文；直接访问个人会话页同样 403。
 
@@ -254,7 +254,7 @@ COMMIT;
 
 **口播**：
 
-> 项目规模：17 张表、15 个 `security_barrier` 视图、10 个触发器、54 个索引、23 条 showcase SQL、42 项验收检查。
+> 项目规模：31 张表、25 个 `security_barrier` 视图、26 个触发器、95 个索引、23 条 showcase SQL、44 项验收检查。
 >
 > 从零复现只要五条命令：起数据库、初始化 schema、写入模拟数据、跑测试、启动网站。关键 SQL 和实测输出都在 `docs/sql-showcase.md`。
 >

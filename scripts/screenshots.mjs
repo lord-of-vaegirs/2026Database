@@ -18,6 +18,12 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const problems = [];
 
+// Chromium 在跨文档 View Transition 被重定向打断时抛出的内部提示，非应用错误
+//（与 tests/e2e/app.spec.mjs 的 BROWSER_NOISE 同一份判断）。
+const BROWSER_NOISE = [
+  "Transition was aborted because of invalid state. ViewTransition opt-in disabled",
+];
+
 function watch(page, label, ignoreConsole) {
   page.on("console", (message) => {
     if (message.type() === "error") {
@@ -27,6 +33,7 @@ function watch(page, label, ignoreConsole) {
     }
   });
   page.on("pageerror", (error) => {
+    if (BROWSER_NOISE.some((text) => error.message.includes(text))) return;
     problems.push(`${label} pageerror: ${error.message}`);
   });
 }
@@ -210,6 +217,8 @@ async function run() {
 
     await adminMobilePass(browser);
 
+    await groupPass(browser);
+
     // bob：viewer 越权被拒（DB 课程为 viewer）；403 资源错误是预期行为
     const { context: bobCtx, page: bob } = await login(browser, "bob", {
       ignoreConsole: (text) => text.includes("403 (Forbidden)"),
@@ -249,6 +258,136 @@ async function run() {
   } else {
     console.log("\n全部页面截图完成，控制台无报错。");
   }
+}
+
+async function groupPass(browser) {
+  // 群组共享、组内讨论与群内 AI：组长建群拉人发帖提问，组员可见，非成员被拒。
+  const GROUP_NAME = "数据库期末复习组";
+  const POST_TEXT = "本章复习范围：把练习里出错的题按知识点归类，各自贴一条。";
+  const REPLY_TEXT = "我在「并发控制」上的两题都错了，明天整理成卡片。";
+  const AI_TITLE = "期末复习答疑";
+  const AI_QUESTION = "按群组共享的内容，这次复习的重点是什么？请说明理由。";
+  const AI_QUESTION_MEMBER = "补充一个：事务隔离级别这块，群里的资料里有相关讨论吗？";
+
+  const { context: aliceCtx, page: alice } = await login(browser, "alice");
+  await alice.goto(`${BASE}/groups`, { waitUntil: "networkidle" });
+  await shot(alice, "29-groups.png");
+
+  // 同名群存在就复用，避免重复跑时堆出一串群组
+  const existing = alice.locator(`a.record-title:has-text("${GROUP_NAME}")`).first();
+  if (await existing.count()) {
+    await existing.click();
+  } else {
+    await alice.fill('form[action="/groups"] input[name="name"]', GROUP_NAME);
+    await alice.fill('form[action="/groups"] input[name="description"]', "示例群组：共享课程与组内讨论");
+    await Promise.all([
+      alice.waitForURL(/\/groups\/\d+/),
+      alice.click('form[action="/groups"] button[type="submit"]'),
+    ]);
+  }
+  await alice.waitForURL(/\/groups\/\d+/);
+  const groupUrl = alice.url();
+  const groupId = groupUrl.match(/\/groups\/(\d+)/)[1];
+
+  const membersPanel = alice.locator("section.panel", { hasText: "成员" }).first();
+  if (!(await membersPanel.innerText()).includes("周博")) {
+    const memberForm = alice.locator(`form[action="/groups/${groupId}/members"]`);
+    await memberForm.locator('input[name="username"]').fill("bob");
+    await Promise.all([
+      alice.waitForURL(/\/groups\/\d+/),
+      memberForm.locator('button[type="submit"]').click(),
+    ]);
+  }
+
+  const courseForm = alice.locator(`form[action="/groups/${groupId}/shares/course"]`);
+  if (await courseForm.locator("option").count()) {
+    await courseForm.locator("select").selectOption({ index: 0 });
+    await Promise.all([
+      alice.waitForURL(/\/groups\/\d+/),
+      courseForm.locator('button[type="submit"]').click(),
+    ]);
+  }
+
+  if (!(await alice.locator(".discussion-note", { hasText: POST_TEXT }).count())) {
+    await alice.fill(`form[action="/groups/${groupId}/discussion"] textarea[name="content"]`, POST_TEXT);
+    await Promise.all([
+      alice.waitForURL(/\/groups\/\d+/),
+      alice.locator(`form[action="/groups/${groupId}/discussion"] button[type="submit"]`).click(),
+    ]);
+  }
+
+  // 组员回帖，截图才能体现“多人讨论”
+  const { context: bobCtx, page: bob } = await login(browser, "bob");
+  await bob.goto(`${groupUrl}#discussion`, { waitUntil: "networkidle" });
+  const thread = bob.locator(".discussion-note").filter({ hasText: POST_TEXT }).first();
+  if (!(await thread.locator(".discussion-note.is-reply", { hasText: REPLY_TEXT }).count())) {
+    await thread.locator('form.discussion-reply input[name="content"]').fill(REPLY_TEXT);
+    await Promise.all([
+      bob.waitForURL(/\/groups\/\d+/),
+      thread.locator('form.discussion-reply button[type="submit"]').click(),
+    ]);
+  }
+
+  // 群内 AI：开一个会话并提问
+  await alice.goto(`${groupUrl}#ai`, { waitUntil: "networkidle" });
+  const aiLink = alice.locator("#ai a.record-title").first();
+  if (await aiLink.count()) {
+    await Promise.all([alice.waitForURL(/\/groups\/\d+\/ai\/\d+/), aiLink.click()]);
+  } else {
+    await alice.fill(`form[action="/groups/${groupId}/ai"] input[name="title"]`, AI_TITLE);
+    await Promise.all([
+      alice.waitForURL(/\/groups\/\d+\/ai\/\d+/),
+      alice.locator(`form[action="/groups/${groupId}/ai"] button[type="submit"]`).click(),
+    ]);
+  }
+  const aiUrl = alice.url();
+  const askedAlready = await alice.locator(".chat-log").innerText().catch(() => "");
+  if (!askedAlready.includes(AI_QUESTION)) {
+    await alice.fill('form[action$="/message"] textarea[name="content"]', AI_QUESTION);
+    await Promise.all([
+      alice.waitForURL(/\/groups\/\d+\/ai\/\d+/),
+      alice.click('form[action$="/message"] button[type="submit"]'),
+    ]);
+  }
+
+  await shot(alice, "30-group-detail.png");
+  await alice.goto(aiUrl, { waitUntil: "networkidle" });
+  await shot(alice, "31-group-ai.png");
+
+  // 组员视角：讨论面板里能看到组长的帖和自己的回复
+  await bob.goto(`${groupUrl}#discussion`, { waitUntil: "networkidle" });
+  await settle(bob);
+  await bob.locator("#discussion").screenshot({
+    path: path.join(OUT, "32-group-discussion-member.png"),
+    animations: "disabled",
+  });
+  console.log("  ✓ 32-group-discussion-member.png");
+
+  // 组员在自己的 AI 会话里追加提问：同一个会话里两条提问 + 两条回答，
+  // 证明问答对整个群组可见，而不是各问各的。
+  await bob.goto(aiUrl, { waitUntil: "networkidle" });
+  const bobAsked = await bob.locator(".chat-log").innerText().catch(() => "");
+  if (!bobAsked.includes(AI_QUESTION_MEMBER)) {
+    await bob.fill('form[action$="/message"] textarea[name="content"]', AI_QUESTION_MEMBER);
+    await Promise.all([
+      bob.waitForURL(/\/groups\/\d+\/ai\/\d+/),
+      bob.click('form[action$="/message"] button[type="submit"]'),
+    ]);
+  }
+  await shot(bob, "33-group-ai-member.png");
+  await bobCtx.close();
+  await aliceCtx.close();
+
+  // 非成员（admin）访问群组页被拒
+  const { context: adminCtx, page: admin } = await login(browser, "admin", {
+    ignoreConsole: (text) => text.includes("403 (Forbidden)"),
+  });
+  const response = await admin.goto(groupUrl, { waitUntil: "networkidle" });
+  await shot(admin, "34-group-forbidden.png");
+  if (!response || response.status() !== 403) {
+    problems.push(`非成员访问群组应为 403，实际 ${response ? response.status() : "无响应"}`);
+  }
+  await adminCtx.close();
 }
 
 async function mobilePass(browser) {

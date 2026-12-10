@@ -12,8 +12,8 @@ def test_schema_has_tables_and_views(conn):
     views = conn.execute(
         "SELECT count(*) AS n FROM information_schema.views WHERE table_schema = 't2s'"
     ).fetchone()["n"]
-    assert tables == 28
-    assert views == 23
+    assert tables == 31
+    assert views == 25
 
 
 def test_unique_username(conn, base):

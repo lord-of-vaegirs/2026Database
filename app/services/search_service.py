@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from ..text import clean_query
 from .conversation_service import _like, list_conversations, make_snippet
 
 
 def global_search(conn, user: dict, q: str) -> dict:
-    q = (q or "").strip()[:100]
+    q = clean_query(q)
     if not q:
         return {
             "q": "",

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}知识星云{% endblock %}
+{% block page_title %}知识星云{% endblock %}
+{% block page_subtitle %}一门课的知识点画成星空：掌握得越好，星星越亮；有关联的知识点连成线{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <h2>选一门课程</h2>
+    <span class="muted">{{ courses | length }} 门可见课程</span>
+  </div>
+  {% if courses %}
+    <ul class="nebula-course-list">
+      {% for c in courses %}
+        <li>
+          <a class="record-title" href="/courses/{{ c.id }}/nebula">{{ c.name }}</a>
+          <span class="muted">{{ c.code }} · {{ c.semester }} · {{ c.point_count }} 个知识点{% if not c.role %} · 群组共享{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">还没有可见的课程。<a class="link" href="/courses/new">先去创建课程</a></p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -33,6 +33,7 @@ from app.services import (
     conversation_service,
     embedding_service,
     export_service,
+    group_service,
     import_service,
     observability_service,
     review_service,
@@ -137,10 +138,13 @@ def build_checks(conn, t2s_conn, report: Report) -> dict:
             conn,
             "SELECT count(*) AS n FROM pg_views WHERE schemaname = 't2s'",
         )
-        _ok(tables == 28, f"app 表数量应为 28，实际 {tables}")
-        _ok(views == 23, f"t2s 视图数量应为 23，实际 {views}")
-        return "28 张表（含群组共享、知识点与课程资料）、23 个权限视图"
-    report.run("schema.tables", "Schema：28 张表与 23 个 t2s 视图", schema_tables)
+        _ok(tables == 31, f"app 表数量应为 31，实际 {tables}")
+        _ok(views == 25, f"t2s 视图数量应为 25，实际 {views}")
+        return (
+            "31 张表（含群组共享与讨论、知识点与课程资料）、"
+            "25 个权限视图"
+        )
+    report.run("schema.tables", "Schema：31 张表与 25 个 t2s 视图", schema_tables)
 
     def schema_constraints():
         constraints = {
@@ -227,10 +231,15 @@ def build_checks(conn, t2s_conn, report: Report) -> dict:
             "trg_group_knowledge_points_member",
             "trg_conversation_knowledge_points_course",
             "trg_annotations_group",
+            "trg_group_posts_member",
+            "trg_group_posts_updated_at",
+            "trg_group_ai_sessions_member",
+            "trg_group_ai_sessions_updated_at",
+            "trg_group_ai_messages_member",
         }
         missing_trg = required_triggers - triggers
         _ok(not missing_trg, f"缺少触发器：{sorted(missing_trg)}")
-        return "唯一键、CHECK、部分唯一索引与 13 个触发器齐全"
+        return "唯一键、CHECK、部分唯一索引与触发器齐全"
     report.run("schema.constraints", "Schema：主外键、唯一/检查约束、索引与触发器", schema_constraints)
 
     def index_health():
@@ -1074,6 +1083,74 @@ def build_checks(conn, t2s_conn, report: Report) -> dict:
         )
         _ok(notes == 1, f"组内讨论应写入 1 条，实际 {notes}")
 
+        # 群组讨论：主帖 + 回复，成员读得到，非成员与非作者都被挡住
+        post = conn.execute(
+            "INSERT INTO app.group_posts (group_id, author_id, content) "
+            "VALUES (%s, %s, 'verify 主帖') RETURNING id",
+            (group["id"], alice["id"]),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO app.group_posts (group_id, author_id, parent_id, content) "
+            "VALUES (%s, %s, %s, 'verify 回复')",
+            (group["id"], alice["id"], post["id"]),
+        )
+        threads = group_service.posts(conn, bob["id"], group["id"])
+        _ok(
+            len(threads) == 1 and len(threads[0]["replies"]) == 1,
+            f"组员应看到 1 条主帖带 1 条回复，实际 {len(threads)} 条主帖",
+        )
+        try:
+            group_service.posts(conn, admin["id"], group["id"])
+            _ok(False, "非成员应读不到群组讨论")
+        except PermissionDenied:
+            pass
+        # 主帖由组长 alice 发出，bob 只是组员：既不是作者也不是组长，删不掉
+        try:
+            group_service.delete_post(conn, bob, group["id"], post["id"])
+            _ok(False, "组员不应删掉别人的主帖")
+        except PermissionDenied:
+            pass
+
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "INSERT INTO app.group_posts (group_id, author_id, content) "
+                    "VALUES (%s, %s, '管理员越权发帖')",
+                    (group["id"], admin["id"]),
+                )
+            _ok(False, "非成员发帖应被触发器拦下")
+        except psycopg.errors.Error:
+            pass
+
+        # 群内 AI：会话与问答落库，非成员读不到
+        session = conn.execute(
+            "INSERT INTO app.group_ai_sessions (group_id, created_by, title) "
+            "VALUES (%s, %s, 'verify AI 会话') RETURNING id",
+            (group["id"], alice["id"]),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO app.group_ai_messages (session_id, group_id, author_id, sender, content) "
+            "VALUES (%s, %s, %s, 'user', '群里共享了什么？')",
+            (session["id"], group["id"], bob["id"]),
+        )
+        conn.execute(
+            "INSERT INTO app.group_ai_messages (session_id, group_id, author_id, sender, content) "
+            "VALUES (%s, %s, NULL, 'assistant', '共享了一门 verify 课程。')",
+            (session["id"], group["id"]),
+        )
+        ai_detail = group_service.ai_session_detail(conn, bob["id"], group["id"], session["id"])
+        _ok(len(ai_detail["messages"]) == 2, "组员应看到 2 条群内 AI 消息")
+        try:
+            group_service.ai_session_detail(conn, admin["id"], group["id"], session["id"])
+            _ok(False, "非成员应读不到群内 AI 会话")
+        except PermissionDenied:
+            pass
+        try:
+            group_service.create_ai_session(conn, admin, group["id"], "越权会话")
+            _ok(False, "非成员不应能开群内 AI 会话")
+        except PermissionDenied:
+            pass
+
         # 掌握度看板：只有 1 人作答时 rated_members=1；第二人作答后平均分出现
         point = conn.execute(
             "INSERT INTO app.knowledge_points (course_id, name, origin) "
@@ -1112,9 +1189,12 @@ def build_checks(conn, t2s_conn, report: Report) -> dict:
             float(second["average_score"]) == 7.0,
             f"组内平均分应为 7.0，实际 {second['average_score']}",
         )
-        return "建群自动成组长；共享课程后组员可读；组内讨论落库；掌握度按组聚合并隐藏单人样本"
+        return (
+            "建群自动成组长；共享课程后组员可读；群组讨论与群内 AI 只对成员可见；"
+            "掌握度按组聚合并隐藏单人样本"
+        )
 
-    report.run("groups.share", "群组：建群、共享可见性与组内讨论", group_sharing)
+    report.run("groups.share", "群组：建群、共享可见性、群组讨论与群内 AI", group_sharing)
 
     def learning_mastery():
         course = conn.execute(
@@ -1126,10 +1206,15 @@ def build_checks(conn, t2s_conn, report: Report) -> dict:
             SELECT kp.id, kp.name
               FROM app.knowledge_points kp
              WHERE kp.course_id = %s
+               -- 演示数据给 alice 预置了部分掌握度；挑一个还没评估过的，断言才是首次作答
+               AND NOT EXISTS (
+                   SELECT 1 FROM app.knowledge_mastery km
+                    WHERE km.knowledge_point_id = kp.id AND km.user_id = %s
+               )
              ORDER BY kp.id
              LIMIT 1
             """,
-            (course["id"],),
+            (course["id"], alice["id"]),
         ).fetchone()
         _ok(tag is not None, "DB 课程没有可用于出题的知识点")
 

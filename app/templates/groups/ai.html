@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}{{ session.title }}{% endblock %}
+{% block page_title %}{{ session.title }}{% endblock %}
+{% block page_subtitle %}
+  {{ group.name }} · 群内 AI · 问答对所有成员可见
+{% endblock %}
+
+{% block topbar_actions %}
+  <span class="chip {% if ai_enabled %}chip-soft{% else %}chip-warn{% endif %}">AI：{{ ai_mode_label }}</span>
+  <a class="btn btn-ghost" href="/groups/{{ group.id }}#ai">返回群组</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="record-meta">
+    <span class="chip chip-soft">群内 AI</span>
+    <span class="muted">{{ session.creator_name }} 创建于 {{ session.created_at | dt }}</span>
+    {% if shared_points %}
+      <span class="muted">可依据 {{ shared_points | length }} 个共享知识点</span>
+    {% endif %}
+  </div>
+  <p class="muted hint">
+    AI 只依据这个群组已共享的课程、会话、知识点和课程资料回答；
+    {% if not ai_enabled %}当前未配置模型，回答来自离线检索。{% else %}成员各自的私有笔记不会进入这里。{% endif %}
+  </p>
+</section>
+
+<section class="panel">
+  <div class="chat-log" aria-live="polite">
+    {% if messages %}
+      {% for message in messages %}
+        <article class="chat-msg chat-{{ message.sender }}">
+          <div class="chat-meta">
+            {% if message.sender == 'user' %}{{ message.author_name or '成员' }}{% else %}AI{% endif %}
+            <span class="muted">{{ message.created_at | dt }}</span>
+          </div>
+          <div class="chat-body md">{{ message.content | md }}</div>
+        </article>
+      {% endfor %}
+    {% else %}
+      <p class="empty">还没有提问。问一个和群里共享内容相关的问题试试。</p>
+    {% endif %}
+  </div>
+
+  <form method="post" action="/groups/{{ group.id }}/ai/{{ session.id }}/message" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="field">
+      <span>提问</span>
+      <textarea name="content" rows="3" maxlength="2000" required
+                placeholder="例如：可重复读和串行化有什么区别？"></textarea>
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">发送到群组</button>
+      <span class="muted hint">回答会留在群里，所有成员都能看到。</span>
+    </div>
+  </form>
+</section>
+{% endblock %}

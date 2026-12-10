@@ -27,6 +27,7 @@ A lot of learning now happens inside chat logs, but those logs are ephemeral: ha
 - **Organize** — courses, sources, conversations, messages, tags, knowledge points, annotations, and groups.
 - **Search** — `pg_trgm` lexical candidates plus pgvector HNSW semantic candidates, fused with reciprocal rank fusion (RRF); includes a Recall@K / MRR evaluation script.
 - **Review** — FSRS scheduling with row locks and idempotent review events; quiz-based mastery updates (`0.6 × old + 0.4 × new`).
+- **Knowledge nebula** — per-course star map at `/courses/{id}/nebula`: each knowledge point is a star whose brightness is your quiz mastery; links come from shared conversations, shared tags, or the tag prerequisite graph; views for tag clusters and weak points.
 - **Ask your data** — natural language → SQL with four gates: AST whitelist, `EXPLAIN` cost cap, read-only role, and row-level visibility. Unsafe queries are rejected, not "best effort".
 - **Agent interface** — read-only MCP stdio server; an explicit `annotate` scope is required for writes.
 - **Desktop** — Tauri v2 app with local/server spaces and Windows NSIS / macOS DMG builds.
@@ -155,7 +156,7 @@ docs/           design, SQL showcase, deployment, packaging
 
 ## 中文简介
 
-学习空间把与大模型的聊天记录变成可检索、可批注、可复习的课程资料库。它以 PostgreSQL 16 + pgvector 为核心，提供 Text2SQL 四道守卫、混合检索、FSRS 复习、知识点掌握度、群组共享、只读 MCP server 和 Tauri 桌面端。项目强调“数据库层保证正确性”：不把安全寄托在提示词上，而是用 AST 白名单、只读角色、`EXPLAIN` 预检和行级可见性把危险 SQL 拦在执行之前。
+学习空间把与大模型的聊天记录变成可检索、可批注、可复习的课程资料库。它以 PostgreSQL 16 + pgvector 为核心，提供 Text2SQL 四道守卫、混合检索、FSRS 复习、知识点掌握度、群组共享与组内讨论/群内 AI、只读 MCP server 和 Tauri 桌面端。项目强调“数据库层保证正确性”：不把安全寄托在提示词上，而是用 AST 白名单、只读角色、`EXPLAIN` 预检和行级可见性把危险 SQL 拦在执行之前。
 
 ## Contributing
 

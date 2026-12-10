@@ -124,6 +124,112 @@
   </section>
 </div>
 
+<section class="panel" id="discussion">
+  <div class="panel-head">
+    <h2>群组讨论</h2>
+    <span class="muted">只有组员看得到，按时间倒序显示主帖</span>
+  </div>
+
+  <form method="post" action="/groups/{{ group.id }}/discussion" class="kp-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <textarea name="content" rows="3" maxlength="4000" required
+              placeholder="在这个群里说点什么……"></textarea>
+    <button class="btn btn-sm" type="submit">发帖</button>
+  </form>
+
+  {% if threads %}
+    <div class="chat-log">
+      {% for thread in threads %}
+        <div class="discussion-note">
+          <div class="discussion-meta">
+            <strong>{{ thread.author_name }}</strong>
+            <span class="muted">{{ thread.created_at | dt }}</span>
+            <span class="muted">{{ thread.reply_count }} 条回复</span>
+            {% if role == 'leader' or thread.author_id == current_user.id %}
+              <form method="post" action="/groups/{{ group.id }}/discussion/{{ thread.id }}/delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn btn-ghost btn-sm" type="submit">删除</button>
+              </form>
+            {% endif %}
+          </div>
+          <div class="discussion-body">{{ thread.content }}</div>
+
+          {% for reply in thread.replies %}
+            <div class="discussion-note is-reply">
+              <div class="discussion-meta">
+                <strong>{{ reply.author_name }}</strong>
+                <span class="muted">{{ reply.created_at | dt }}</span>
+                {% if role == 'leader' or reply.author_id == current_user.id %}
+                  <form method="post" action="/groups/{{ group.id }}/discussion/{{ reply.id }}/delete">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-ghost btn-sm" type="submit">删除</button>
+                  </form>
+                {% endif %}
+              </div>
+              <div class="discussion-body">{{ reply.content }}</div>
+            </div>
+          {% endfor %}
+
+          <form method="post" action="/groups/{{ group.id }}/discussion" class="discussion-reply">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="parent_id" value="{{ thread.id }}">
+            <input name="content" maxlength="4000" required placeholder="回复这条帖……">
+            <button class="btn btn-sm" type="submit">回复</button>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty">还没有讨论。发第一条帖，让组员都能看到。</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="ai">
+  <div class="panel-head">
+    <h2>群内 AI</h2>
+    <span class="muted">
+      AI 只读这个群组已共享的课程、会话和知识点，回答对整个群组可见 ·
+      当前模式：{{ ai_mode_label }}
+    </span>
+  </div>
+
+  <form method="post" action="/groups/{{ group.id }}/ai" class="kp-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input name="title" maxlength="120" placeholder="会话标题（可选，默认「群组 AI 讨论」）">
+    <button class="btn btn-sm" type="submit">开一个 AI 会话</button>
+  </form>
+  {% if not ai_enabled %}
+    <p class="muted hint">
+      云端模型未配置，AI 会用离线规则回答（按共享内容做要点提示）。
+      在
+      <a href="/settings/ai">AI 设置</a>
+      里配置后可得到模型生成的回答。
+    </p>
+  {% endif %}
+
+  {% if ai_sessions %}
+    <div class="table-wrap">
+      <table class="table table-stack">
+        <thead><tr><th>标题</th><th>发起人</th><th>消息</th><th>更新时间</th></tr></thead>
+        <tbody>
+          {% for item in ai_sessions %}
+            <tr>
+              <td data-label="标题">
+                <a class="record-title" href="/groups/{{ group.id }}/ai/{{ item.id }}">{{ item.title }}</a>
+              </td>
+              <td data-label="发起人">{{ item.creator_name }}</td>
+              <td data-label="消息">{{ item.message_count }}</td>
+              <td data-label="更新时间" class="muted">{{ item.updated_at | dt }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty">还没有 AI 会话。开一个，把群组共享的内容当作上下文来提问。</p>
+  {% endif %}
+</section>
+
 <section class="panel">
   <div class="panel-head">
     <h2>共享内容</h2>

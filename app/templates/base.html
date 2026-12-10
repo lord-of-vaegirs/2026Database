@@ -75,13 +75,14 @@
         <a class="nav-link {% if active_path.startswith('/reviews') or active_path.startswith('/annotations') %}active{% endif %}" href="/reviews" {% if active_path.startswith('/reviews') or active_path.startswith('/annotations') %}aria-current="page"{% endif %}>复习</a>
         <a class="nav-link {% if active_path.startswith('/text2sql') %}active{% endif %}" href="/text2sql" {% if active_path.startswith('/text2sql') %}aria-current="page"{% endif %}>数据库</a>
 
-        <details class="nav-more"{% if active_path.startswith(('/imports', '/inbox', '/tags', '/stats', '/share', '/tokens', '/settings/ai', '/offline')) %} open{% endif %}>
+        <details class="nav-more"{% if active_path.startswith(('/imports', '/inbox', '/tags', '/stats', '/share', '/tokens', '/settings/ai', '/offline', '/nebula')) or active_path.endswith('/nebula') %} open{% endif %}>
           <summary class="nav-label nav-more-summary">更多</summary>
           <span class="nav-sublabel">导入与整理</span>
           <a class="nav-link" href="/imports">导入记录</a>
           <a class="nav-link {% if active_path.startswith('/inbox') %}active{% endif %}" href="/inbox">收件箱（待归类）</a>
           <a class="nav-link {% if active_path == '/tags' %}active{% endif %}" href="/tags">主题标签</a>
           <a class="nav-link {% if active_path.startswith('/tags/graph') %}active{% endif %}" href="/tags/graph">知识先修图</a>
+          <a class="nav-link {% if active_path.startswith('/nebula') or active_path.endswith('/nebula') %}active{% endif %}" href="/nebula">知识星云</a>
           <a class="nav-link {% if active_path.startswith('/stats') %}active{% endif %}" href="/stats">统计</a>
           <span class="nav-sublabel">采集与设置</span>
           <a class="nav-link {% if active_path.startswith('/share') %}active{% endif %}" href="/share">快速收录</a>

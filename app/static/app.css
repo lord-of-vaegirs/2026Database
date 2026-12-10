@@ -1412,7 +1412,8 @@ mark { background: #f7e3a8; color: inherit; padding: 0 1px; border-radius: 2px; 
 .graph-hint { font-size: 12px; margin-top: 8px; }
 .graph-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  /* 列宽上限 320px，但容器更窄时（如 320px 视口）退到 100%，避免撑破页面。 */
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 14px;
   margin-top: 14px;
 }
@@ -1843,3 +1844,36 @@ html.is-desktop.is-macos .sidebar { top: 30px; height: calc(100vh - 30px); }
 .error-book-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .error-book-title { font-weight: 700; margin: 8px 0; line-height: 1.55; }
 .error-book-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+
+/* ---------- 知识星云 ---------- */
+.nebula-course-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.nebula-course-list li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.nebula-toolbar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; margin-bottom: 14px; }
+.nebula-field { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.nebula-field > span { font-size: 12.5px; color: var(--ink-3); }
+.nebula-seg { display: inline-flex; border: 2px solid var(--line); background: var(--white); }
+.nebula-seg button { border: 0; background: transparent; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--ink-2); }
+.nebula-seg button + button { border-left: 2px solid var(--line); }
+.nebula-seg button.on { background: var(--ink); color: var(--white); font-weight: 600; }
+.nebula-stage { position: relative; height: min(72vh, 720px); min-height: 420px; border: 2px solid var(--line); background: #070b1a; overflow: hidden; }
+.nebula-sky { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.nebula-sky.dragging { cursor: grabbing; }
+.nebula-legend { position: absolute; left: 12px; bottom: 12px; background: rgba(17, 24, 45, .85); border: 1px solid #26304d; color: #a8b0cc; font-size: 12px; line-height: 1.7; padding: 8px 12px; }
+.nebula-bar { width: 150px; height: 8px; margin: 3px 0 1px; background: linear-gradient(90deg, rgba(255, 255, 255, .12), #fff); }
+.nebula-bar-scale { display: flex; justify-content: space-between; width: 150px; }
+.nebula-hint { position: absolute; right: 12px; bottom: 12px; color: #8b93b0; font-size: 12px; }
+.nebula-empty { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: rgba(17, 24, 45, .9); border: 1px solid #26304d; color: #e6e9f5; font-size: 13px; padding: 6px 12px; }
+.nebula-tip { position: absolute; pointer-events: none; background: rgba(0, 0, 0, .8); border: 1px solid #26304d; color: #e6e9f5; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+.nebula-card { position: absolute; right: 12px; top: 12px; width: 300px; max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow: auto; background: var(--white); border: 2px solid var(--line); box-shadow: var(--shadow); padding: 14px 16px; }
+.nebula-card h3 { margin: 0 24px 4px 0; font-size: 16px; }
+.nebula-card p { margin: 6px 0; font-size: 13px; }
+.nebula-card .progress-track { margin: 4px 0 8px; }
+.nebula-close { position: absolute; right: 8px; top: 6px; border: 0; background: none; font-size: 20px; cursor: pointer; color: var(--ink-3); }
+.nebula-chips .chip { margin: 0 4px 4px 0; }
+.nebula-convs { margin: 2px 0 6px; padding-left: 18px; font-size: 13px; }
+.nebula-card form { margin-top: 10px; }
+@media (max-width: 640px) {
+  .nebula-stage { height: 64vh; min-height: 360px; }
+  .nebula-legend, .nebula-hint { display: none; }
+  .nebula-card { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 55%; }
+}

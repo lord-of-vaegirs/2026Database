@@ -7,6 +7,7 @@
 
 {% block topbar_actions %}
   <a class="btn btn-ghost" href="/courses">返回课程</a>
+  <a class="btn" href="/courses/{{ course.id }}/nebula">知识星云</a>
   {% if role == 'owner' %}
     <a class="btn" href="/courses/{{ course.id }}/edit">编辑课程</a>
   {% endif %}

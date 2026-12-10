@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ..errors import ConflictError, NotFoundError, PermissionDenied, ValidationError
 from ..permissions import can_access_conversation, get_course_role
+from ..text import clean_query
 
 MAX_NAME = 60
 MAX_DESCRIPTION = 500
@@ -189,7 +190,7 @@ def delete_group(conn, user: dict, group_id: int) -> None:
 
 def search_accounts(conn, user: dict, group_id: int, query: str) -> list[dict]:
     require_leader(conn, group_id, user["id"])
-    text = (query or "").strip()[:50]
+    text = clean_query(query, limit=50)
     if len(text) < 1:
         return []
     escaped = (
@@ -488,3 +489,181 @@ def groups_for_conversation(conn, user_id: int, conversation_id: int) -> list[di
         """,
         (conversation_id, user_id, conversation_id, user_id),
     ).fetchall()
+
+
+# ---------------------------------------------------------------------------
+# 群组讨论帖：群组自己的时间线，不再挂在某条消息下面
+# ---------------------------------------------------------------------------
+MAX_POST_CHARS = 4000
+MAX_POSTS = 200
+MAX_REPLIES = 200
+MAX_AI_TITLE = 120
+MAX_AI_SESSIONS = 20
+
+
+def posts(conn, user_id: int, group_id: int) -> list[dict]:
+    """群组讨论：主帖按时间倒序，每个主帖带自己的回复（时间正序）。"""
+    require_member(conn, group_id, user_id)
+    rows = conn.execute(
+        """
+        SELECT p.id, p.group_id, p.parent_id, p.content, p.created_at, p.updated_at,
+               p.author_id, u.display_name AS author_name, u.username AS author_username
+          FROM app.group_posts p
+          JOIN app.users u ON u.id = p.author_id
+         WHERE p.group_id = %s
+         ORDER BY p.created_at DESC, p.id DESC
+         LIMIT %s
+        """,
+        (group_id, MAX_POSTS + MAX_REPLIES),
+    ).fetchall()
+
+    threads: list[dict] = []
+    index: dict[int, dict] = {}
+    for row in rows:
+        item = dict(row)
+        item["replies"] = []
+        if item["parent_id"] is None:
+            index[item["id"]] = item
+            threads.append(item)
+        else:
+            index.setdefault(item["id"], item)
+    for row in rows:
+        if row["parent_id"] is None:
+            continue
+        parent = index.get(row["parent_id"])
+        if parent is not None and parent["parent_id"] is None:
+            parent["replies"].append(index[row["id"]])
+    for thread in threads:
+        thread["replies"].sort(key=lambda reply: (reply["created_at"], reply["id"]))
+        thread["reply_count"] = len(thread["replies"])
+    return threads
+
+
+def _clean_post(value: str | None) -> str:
+    text = " ".join(str(value or "").split())
+    if not text:
+        raise ValidationError("讨论内容不能为空")
+    if len(text) > MAX_POST_CHARS:
+        raise ValidationError(f"讨论内容不能超过 {MAX_POST_CHARS} 个字符")
+    return text
+
+
+def add_post(
+    conn, user: dict, group_id: int, content: str | None, *, parent_id: int | None = None
+) -> dict:
+    require_member(conn, group_id, user["id"])
+    text = _clean_post(content)
+    if parent_id is not None:
+        parent = conn.execute(
+            "SELECT id, group_id, parent_id FROM app.group_posts WHERE id = %s",
+            (parent_id,),
+        ).fetchone()
+        if parent is None or parent["group_id"] != group_id:
+            raise NotFoundError("要回复的帖子不存在")
+        if parent["parent_id"] is not None:
+            raise ValidationError("回复不能再被回复")
+    return conn.execute(
+        """
+        INSERT INTO app.group_posts (group_id, author_id, parent_id, content)
+        VALUES (%s, %s, %s, %s)
+        RETURNING id, parent_id, content, created_at
+        """,
+        (group_id, user["id"], parent_id, text),
+    ).fetchone()
+
+
+def delete_post(conn, user: dict, group_id: int, post_id: int) -> None:
+    role = require_member(conn, group_id, user["id"])
+    row = conn.execute(
+        "SELECT author_id FROM app.group_posts WHERE id = %s AND group_id = %s",
+        (post_id, group_id),
+    ).fetchone()
+    if row is None:
+        raise NotFoundError("帖子不存在")
+    if role != "leader" and row["author_id"] != user["id"]:
+        raise PermissionDenied("只有作者或组长可以删除这条讨论")
+    conn.execute("DELETE FROM app.group_posts WHERE id = %s", (post_id,))
+
+
+# ---------------------------------------------------------------------------
+# 群内 AI 会话：问与答对整个群组可见
+# ---------------------------------------------------------------------------
+def ai_sessions(conn, user_id: int, group_id: int) -> list[dict]:
+    require_member(conn, group_id, user_id)
+    return conn.execute(
+        """
+        SELECT s.id, s.title, s.created_at, s.created_by,
+               u.display_name AS creator_name,
+               (SELECT count(*) FROM app.group_ai_messages m
+                 WHERE m.session_id = s.id) AS message_count
+          FROM app.group_ai_sessions s
+          JOIN app.users u ON u.id = s.created_by
+         WHERE s.group_id = %s
+         ORDER BY s.created_at DESC, s.id DESC
+        """,
+        (group_id,),
+    ).fetchall()
+
+
+def create_ai_session(conn, user: dict, group_id: int, title: str | None) -> int:
+    require_member(conn, group_id, user["id"])
+    text = " ".join(str(title or "").split())[:MAX_AI_TITLE]
+    if not text:
+        text = "群组 AI 讨论"
+    count = conn.execute(
+        "SELECT count(*) AS n FROM app.group_ai_sessions WHERE group_id = %s",
+        (group_id,),
+    ).fetchone()["n"]
+    if count >= MAX_AI_SESSIONS:
+        raise ValidationError(f"一个群组最多保留 {MAX_AI_SESSIONS} 个 AI 会话")
+    return conn.execute(
+        """
+        INSERT INTO app.group_ai_sessions (group_id, created_by, title)
+        VALUES (%s, %s, %s)
+        RETURNING id
+        """,
+        (group_id, user["id"], text),
+    ).fetchone()["id"]
+
+
+def ai_session_detail(conn, user_id: int, group_id: int, session_id: int) -> dict:
+    require_member(conn, group_id, user_id)
+    session = conn.execute(
+        """
+        SELECT s.id, s.group_id, s.title, s.created_at, s.created_by,
+               u.display_name AS creator_name
+          FROM app.group_ai_sessions s
+          JOIN app.users u ON u.id = s.created_by
+         WHERE s.id = %s AND s.group_id = %s
+        """,
+        (session_id, group_id),
+    ).fetchone()
+    if session is None:
+        raise NotFoundError("AI 会话不存在")
+    messages = conn.execute(
+        """
+        SELECT m.id, m.sender, m.content, m.created_at, m.author_id,
+               u.display_name AS author_name
+          FROM app.group_ai_messages m
+          LEFT JOIN app.users u ON u.id = m.author_id
+         WHERE m.session_id = %s
+         ORDER BY m.id
+        """,
+        (session_id,),
+    ).fetchall()
+    return {"session": session, "messages": messages}
+
+
+def add_ai_message(
+    conn, user_id: int, group_id: int, session_id: int, sender: str, content: str
+) -> dict:
+    """写入一条群内 AI 消息；调用方负责确认用户是群成员。"""
+    return conn.execute(
+        """
+        INSERT INTO app.group_ai_messages
+            (session_id, group_id, author_id, sender, content)
+        VALUES (%s, %s, %s, %s, %s)
+        RETURNING id, sender, content, created_at, author_id
+        """,
+        (session_id, group_id, user_id if sender == "user" else None, sender, content),
+    ).fetchone()

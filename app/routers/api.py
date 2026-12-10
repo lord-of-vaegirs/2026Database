@@ -27,6 +27,7 @@ from ..services import (
     review_service,
     search_service,
 )
+from ..text import clean_query
 
 router = APIRouter(prefix="/api")
 
@@ -123,7 +124,7 @@ def search(
     """采集令牌可读的全局搜索，供命令行与外部只读客户端调用。"""
     _require_student(user)
     require_scope(user, "read")
-    query = (q or "").strip()
+    query = clean_query(q)
     if not query:
         raise ValidationError("请输入搜索关键词")
     data = search_service.global_search(conn, user, query)

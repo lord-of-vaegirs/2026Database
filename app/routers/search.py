@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse
 from ..auth import require_learner, require_user, verify_csrf
 from ..db import get_conn
 from ..services import ai_settings_service, embedding_service, search_service
+from ..text import clean_query
 from ..web import add_flash, form_text, render
 
 router = APIRouter(prefix="/search")
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/search")
 @router.get("")
 def search_page(request: Request, user=Depends(require_user), conn=Depends(get_conn)):
     require_learner(user, "管理员不检索他人消息正文")
-    q = (request.query_params.get("q") or "").strip()[:100]
+    q = clean_query(request.query_params.get("q"))
     data = search_service.global_search(conn, user, q)
     embedding = embedding_service.status(
         conn, user["id"], ai_settings_service.get_config(conn)
@@ -44,7 +45,7 @@ async def build_embeddings(
     require_learner(user, "管理员不参与向量索引")
     form = await request.form()
     verify_csrf(request, form_text(form, "csrf_token"))
-    q = (form_text(form, "q") or "").strip()[:100]
+    q = clean_query(form_text(form, "q"))
     target = f"/search?q={quote(q)}" if q else "/search"
     config = ai_settings_service.get_config(conn)
     if not embedding_service.enabled(config):

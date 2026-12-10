@@ -8,6 +8,7 @@ from ..audit import set_actor
 from ..config import settings
 from ..errors import NotFoundError, PermissionDenied, ValidationError
 from ..permissions import get_course_role
+from ..text import clean_query
 from . import ai_settings_service, embedding_service, tag_service
 
 PAGE_SIZE = 10
@@ -234,7 +235,7 @@ def list_conversations(
     direction: str = "after",
     query_vector: list[float] | None = None,
 ) -> dict:
-    q = (q or "").strip()[:100] or None
+    q = clean_query(q) or None
     pattern = _like(q) if q else None
     params: dict = {
         "uid": user_id,
@@ -733,7 +734,7 @@ def conversation_detail(
 ) -> dict:
     conversation = get_conversation(conn, conversation_id, user)
     sender = sender if sender in SENDERS else None
-    q = (q or "").strip()[:100] or None
+    q = clean_query(q) or None
 
     params: dict = {"cid": conversation_id, "uid": user["id"]}
     sender_clause = ""

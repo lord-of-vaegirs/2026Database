@@ -244,3 +244,25 @@ def test_course_untagged_filter(conn, base):
                  (base["conversations"]["db-1"],))
     result = list_conversations(conn, uid, course_id=course, untagged=True)
     assert result["total"] == 1 and result["tag_id"] == "none"
+
+
+def test_nul_query_does_not_reach_postgres(conn, base):
+    """带 NUL 字节的检索词先被净化，不再触发 psycopg 的 NUL 异常。"""
+    alice = _student(base["users"]["alice"])
+
+    # 单独一个 NUL 净化成空串，按空查询处理，返回空结果而不是报错
+    bare = search_service.global_search(conn, alice, "\x00")
+    assert bare["q"] == ""
+    assert bare["conversations"]["total"] == 0
+
+    # NUL 混在词中间，净化成空格，仍能正常检索
+    mixed = search_service.global_search(conn, alice, "隔离\x00级别")
+    assert mixed["q"] == "隔离 级别"
+    assert mixed["conversations"]["total"] == 0
+
+    # 列表接口走同一条净化路径，不再 500
+    assert conversation_service.list_conversations(conn, alice["id"], q="\x00")["total"] == 3
+    assert (
+        conversation_service.list_conversations(conn, alice["id"], q="隔离\x00级别")["total"]
+        == 0
+    )

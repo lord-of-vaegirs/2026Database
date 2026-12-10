@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from ..auth import require_learner, require_user, verify_csrf
 from ..db import get_conn
 from ..errors import NotFoundError
-from ..services import group_service
+from ..services import group_ai_service, group_service
 from ..web import add_flash, form_text, render
 
 router = APIRouter()
@@ -58,7 +58,105 @@ def group_page(
         ),
         shareable_points=group_service.shareable_points(conn, user["id"], group_id),
         board=group_service.mastery_board(conn, user["id"], group_id),
+        threads=group_service.posts(conn, user["id"], group_id),
+        ai_sessions=group_service.ai_sessions(conn, user["id"], group_id),
+        ai_enabled=group_ai_service.enabled(conn),
+        ai_mode_label=group_ai_service.mode_label(conn),
     )
+
+
+# ---------------------------------------------------------------------------
+# 群组讨论：群组自己的时间线，不再挂在某条消息下面
+# ---------------------------------------------------------------------------
+@router.post("/groups/{group_id}/discussion")
+async def group_discussion_post(
+    group_id: int, request: Request, user=Depends(require_user), conn=Depends(get_conn)
+):
+    _require_student(user)
+    form = await request.form()
+    verify_csrf(request, form_text(form, "csrf_token"))
+    group_service.add_post(
+        conn,
+        user,
+        group_id,
+        form_text(form, "content"),
+        parent_id=_to_int(form_text(form, "parent_id")),
+    )
+    return RedirectResponse(f"/groups/{group_id}#discussion", status_code=303)
+
+
+@router.post("/groups/{group_id}/discussion/{post_id}/delete")
+async def group_discussion_delete(
+    group_id: int,
+    post_id: int,
+    request: Request,
+    user=Depends(require_user),
+    conn=Depends(get_conn),
+):
+    _require_student(user)
+    form = await request.form()
+    verify_csrf(request, form_text(form, "csrf_token"))
+    group_service.delete_post(conn, user, group_id, post_id)
+    add_flash(request, "讨论已删除", "success")
+    return RedirectResponse(f"/groups/{group_id}#discussion", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# 群内 AI：成员提问，回答对整个群组可见
+# ---------------------------------------------------------------------------
+@router.post("/groups/{group_id}/ai")
+async def group_ai_create(
+    group_id: int, request: Request, user=Depends(require_user), conn=Depends(get_conn)
+):
+    _require_student(user)
+    form = await request.form()
+    verify_csrf(request, form_text(form, "csrf_token"))
+    session_id = group_service.create_ai_session(
+        conn, user, group_id, form_text(form, "title")
+    )
+    return RedirectResponse(f"/groups/{group_id}/ai/{session_id}", status_code=303)
+
+
+@router.get("/groups/{group_id}/ai/{session_id}")
+def group_ai_page(
+    group_id: int,
+    session_id: int,
+    request: Request,
+    user=Depends(require_user),
+    conn=Depends(get_conn),
+):
+    _require_student(user)
+    detail = group_service.group_detail(conn, user["id"], group_id)
+    data = group_service.ai_session_detail(conn, user["id"], group_id, session_id)
+    return render(
+        request,
+        "groups/ai.html",
+        group=detail["group"],
+        role=detail["role"],
+        session=data["session"],
+        messages=data["messages"],
+        shared_points=group_ai_service.shared_knowledge_points(conn, group_id),
+        ai_enabled=group_ai_service.enabled(conn),
+        ai_mode_label=group_ai_service.mode_label(conn),
+    )
+
+
+@router.post("/groups/{group_id}/ai/{session_id}/message")
+async def group_ai_message(
+    group_id: int,
+    session_id: int,
+    request: Request,
+    user=Depends(require_user),
+    conn=Depends(get_conn),
+):
+    _require_student(user)
+    form = await request.form()
+    verify_csrf(request, form_text(form, "csrf_token"))
+    result = await group_ai_service.ask(
+        conn, user, group_id, session_id, str(form_text(form, "content") or "")
+    )
+    add_flash(request, f"已生成回答（{result['mode']}）", "success")
+    return RedirectResponse(f"/groups/{group_id}/ai/{session_id}", status_code=303)
 
 
 @router.post("/groups/{group_id}/edit")

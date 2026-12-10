@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ..audit import set_actor
 from ..errors import NotFoundError, ValidationError
+from ..text import clean_query
 
 AUDIT_ACTIONS = ("insert", "update", "delete")
 AUDIT_TABLES = ("courses", "course_members", "users")
@@ -27,7 +28,7 @@ def system_stats(conn) -> dict:
 
 
 def list_users(conn, keyword: str | None = None) -> list[dict]:
-    keyword = (keyword or "").strip()[:50] or None
+    keyword = clean_query(keyword, limit=50) or None
     return conn.execute(
         """
         SELECT u.id, u.username, u.display_name, u.system_role, u.is_active,

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}知识星云 · {{ course.name }}{% endblock %}
+{% block page_title %}知识星云{% endblock %}
+{% block page_subtitle %}{{ course.name }} · {{ nebula.summary.count }} 个知识点 · 已评估 {{ nebula.summary.assessed }} 个{% if nebula.summary.average is not none %} · 平均掌握 {{ nebula.summary.average }}/10{% endif %}{% endblock %}
+
+{% block topbar_actions %}
+  <a class="btn btn-ghost" href="/courses/{{ course.id }}">返回课程</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel nebula-panel">
+  <div class="nebula-toolbar">
+    <label class="nebula-field">
+      <span>课程</span>
+      <select data-nebula-course>
+        {% for c in courses %}
+          <option value="{{ c.id }}" {% if c.id == course.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="nebula-field">
+      <span>连线依据</span>
+      <div class="nebula-seg" role="group" aria-label="连线依据" data-nebula-edges>
+        <button type="button" data-v="conversation" class="on">同一会话</button>
+        <button type="button" data-v="tag">共用标签</button>
+        <button type="button" data-v="prereq">先修关系</button>
+      </div>
+    </div>
+    <div class="nebula-field">
+      <span>视图</span>
+      <div class="nebula-seg" role="group" aria-label="视图" data-nebula-view>
+        <button type="button" data-v="all" class="on">全部</button>
+        <button type="button" data-v="cluster">按标签成星团</button>
+        <button type="button" data-v="weak">只看薄弱点</button>
+      </div>
+    </div>
+  </div>
+
+  {% if nebula.nodes %}
+    <div class="nebula-stage" data-nebula-stage>
+      <canvas class="nebula-sky" data-nebula-canvas aria-label="{{ course.name }} 知识点星图" role="img"></canvas>
+      <div class="nebula-legend">
+        <div>亮度 = 掌握度</div>
+        <div class="nebula-bar"></div>
+        <div class="nebula-bar-scale"><span>1</span><span>10</span></div>
+        <div>颜色 = 主标签 · 虚线圈 = 未评估</div>
+      </div>
+      <div class="nebula-hint">拖动平移 · 滚轮缩放 · 点星星看详情</div>
+      <div class="nebula-empty" data-nebula-empty hidden></div>
+      <div class="nebula-tip" data-nebula-tip hidden></div>
+      <aside class="nebula-card" data-nebula-card hidden>
+        <button type="button" class="nebula-close" data-nebula-close aria-label="关闭">×</button>
+        <div data-nebula-card-body></div>
+        {% if role %}
+          <form method="post" action="/tutor/session" data-nebula-quiz>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="course_id" value="{{ course.id }}">
+            <input type="hidden" name="mode" value="quiz">
+            <input type="hidden" name="knowledge_point_id" value="">
+            <button class="btn btn-primary btn-sm" type="submit">出题练这个点</button>
+          </form>
+        {% endif %}
+      </aside>
+    </div>
+    <script type="application/json" id="nebula-data">{{ nebula | tojson }}</script>
+  {% else %}
+    <p class="empty">这门课还没有知识点。<a class="link" href="/courses/{{ course.id }}#knowledge-points">去课程页添加知识点</a></p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/nebula.js?v={{ asset_version }}"></script>
+{% endblock %}

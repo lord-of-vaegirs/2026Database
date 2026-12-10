@@ -158,6 +158,18 @@ def test_unknown_page_explains_reason_and_recovery():
     assert "浏览我的会话" in response.text
 
 
+def test_error_page_handles_bad_path_param_status():
+    # 路径参数校验失败（422）也走同一张错误页模板；这里只校验模板与文案，
+    # 端到端的行为在 tests/integration/test_error_pages.py 里验证。
+    from app.main import ERROR_HINTS, ERROR_TITLES
+
+    assert 422 in ERROR_TITLES
+    assert 422 in ERROR_HINTS
+    error = _read(TEMPLATES / "error.html")
+    assert "error_hint" in error
+    assert "error_path" in error
+
+
 def test_api_and_static_errors_stay_machine_readable():
     from app.main import app
 

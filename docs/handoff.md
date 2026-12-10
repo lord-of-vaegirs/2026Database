@@ -1,7 +1,7 @@
 # 项目交接：Learning Space（下一个对话先读这里）
 
 > 更新时间：2026-12-04
-> 当前基线：`v0.13.0`（tag `c95c837`；Windows NSIS / macOS DMG 已发布）；28 张表、23 个视图、21 个触发器、86 个索引、481 个 pytest、44/44 验收
+> 当前基线：`v0.13.0`（tag `c95c837`；Windows NSIS / macOS DMG 已发布）；31 张表、25 个视图、26 个触发器、95 个索引、519 个 pytest、44/44 验收
 > 远程：`https://github.com/ycl-berserk/2026Database`
 > 工作区：`main` 与 `origin/main` 同步；v0.6.0 发布群组共享、课程级知识点、两类对话与局域网部署；v0.6.1 修复 Docker 镜像依赖；v0.7.0 增加组内掌握度看板与服务器运营脚本；v0.8.0 做信息架构去重；v0.9.0 增加登录页测试账号入口；0.10.0 桌面端支持本地/服务器双空间；0.10.1 本地空间换成暖色背景；0.11.0 本地空间改为「本地书房」纸面主题，并修复 Service Worker 升级后缓存旧 CSS 的问题；0.11.1 修复出题练习的事务泄漏导致的整站卡死。0.12.0 发布课程资料、回答入库与 Crossref 联网答疑，修复空资料出题、离线评分与待整理筛选；网页端已同步部署到 `10.47.242.126:8000`。0.13.0 新增错题本（疑问 / AI 答错 / 低分题 / 不稳的卡按知识点聚合），网页端与桌面端均已发布。
 >
@@ -30,12 +30,12 @@
 
 | 指标 | 当前值 |
 | --- | --- |
-| 表 | 28 张（12 张基线 + 16 张迁移新增） |
-| `t2s` 只读视图 | 23 个，均使用 `security_barrier` |
-| 触发器 | 21 个 |
-| 索引 | 86 个 |
+| 表 | 31 张（12 张基线 + 19 张迁移新增） |
+| `t2s` 只读视图 | 25 个，均使用 `security_barrier` |
+| 触发器 | 26 个 |
+| 索引 | 95 个 |
 | 知识先修边 | 32 条，6 个连通分量 |
-| pytest | 481 个（265 单元 + 216 集成） |
+| pytest | 519 个（274 单元 + 245 集成） |
 | Playwright E2E | 15 个带断言的用例 |
 | `scripts/verify.py` | 44/44 PASS |
 | 演示规模 | 5 门课、30 个会话、420 条消息、66 条批注、59 个标签、5 个导入批次 |
@@ -45,7 +45,7 @@
 ```bash
 .venv/Scripts/python.exe -m ruff check .        # 全绿
 .venv/Scripts/python.exe -m pyright app         # 0 errors
-.venv/Scripts/python.exe -m pytest -q           # 481 passed
+.venv/Scripts/python.exe -m pytest -q           # 519 passed
 .venv/Scripts/python.exe scripts/verify.py      # 44/44 PASS
 ```
 
@@ -69,7 +69,7 @@ app/
   mcp_server.py           stdio JSON-RPC MCP Server
 sql/
   schema.sql              基线 schema
-  migrations/             001–016 编号迁移
+  migrations/             001–017 编号迁移
   views/                  t2s 权限视图
 scripts/
   init_db.py              初始化演示库与 _test 库
@@ -107,7 +107,7 @@ tests/unit|integration|e2e/
 - 批注四类（笔记/疑问/纠错/总结）、复习队列、FSRS 风格四档调度、5 周热力图。
 - 错题本：不需要新表，一条 `UNION ALL` 查询把未解决疑问、AI 答错、出题低分与复习答错的卡按知识点聚合，权重 3/2/2/2（逾期 +1），支持「弄懂了」、出复习卡和回跳原消息；首页显示得分最高的三个知识点。
 - 知识先修图：`tag_edges` DAG，递归 CTE 闭包、最短路径、触发器防环、SVG 可视化。
-- 信息架构：一级导航为「今天 / 课程 / 群组 / 会话 / 复习 / 数据库」；**AI 学习已并入课程详情**（`/tutor` 只做跳转到课程页），标签更名为「主题标签」并收进「更多 → 导入与整理」，群组页用一个「共享内容」面板收纳课程/会话/知识点三类共享；会话页用 `kind` 参数区分导入对话 / 理论答疑 / 出题练习（由 `sources.platform` + `conversations.mode` 推导，无新增字段），点击 AI 学习会话统一跳到学习界面。
+- 信息架构：一级导航为「今天 / 课程 / 群组 / 会话 / 复习 / 数据库」；**AI 学习已并入课程详情**（`/tutor` 只做跳转到课程页），标签更名为「主题标签」并收进「更多 → 导入与整理」，群组页分三块：共享内容（课程/会话/知识点三类）、组内讨论（主帖 + 回复，作者与时间可见，作者或组长可删）、群内 AI（会话对整个群可见，上下文只取该群已共享的内容）；会话页用 `kind` 参数区分导入对话 / 理论答疑 / 出题练习（由 `sources.platform` + `conversations.mode` 推导，无新增字段），点击 AI 学习会话统一跳到学习界面。
 - AI 学习（K4）：`conversations.mode` 区分理论 / 出题两类对话；`knowledge_mastery` 保存用户 × 课程 × 知识点的 1–10 分掌握度；`quiz_attempts` 保存题目、参考答案与评分，评分触发器按 0.6×旧分 + 0.4×本次更新掌握度。应用内会话写入同一对 `conversations` / `messages` 基表，来源平台为 `learning_space`；配置向量模型后，上下文同时使用语义召回与词法兜底。上下文取该课程**已导入**的对话（`platform <> 'learning_space'`）以及 `course_materials` 中的教材摘录与已保存回答，AI 学习会话永远不会成为自己的上下文，避免自引用与反馈循环；新建理论会话时提示实际载入的片段数。课程没有任何可用资料时不允许开始出题练习，旧占位题也禁止评分。
 - AI 设置（K5）：`/settings/ai` 管理端图形化配置对话模型 / 向量模型；`ai_settings` 单例表保存 Base URL、模型、启用开关与 `pgcrypto` 加密后的 Key；页面只显示末四位掩码，支持测试连接、保存与清除。环境变量仍作为默认值：支持 `LLM_API_KEY`、`DEEPSEEK_API_KEY`、`OPENAI_API_KEY`，数据库 Key 优先。
 - 单会话 Markdown、统计 CSV、本人全量 zip 导出。

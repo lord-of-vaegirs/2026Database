@@ -220,6 +220,26 @@ test("手机端布局无横向溢出且注册 manifest", async ({ browser }) => 
   await context.close();
 });
 
+test("320px 视口下知识先修图不横向溢出", async ({ browser }) => {
+  // 先修图卡片曾经用固定 320px 最小列宽，窄屏时把整页撑宽。
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 720 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  const errors = trackErrors(page);
+  await login(page, "alice");
+  await page.goto("/tags/graph");
+  await expect(page.locator(".graph-grid")).toHaveCount(1);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
 async function offlineDraftCount(page) {
   return page.evaluate(
     () =>
@@ -334,6 +354,93 @@ test("群组页可以创建群组并看到成员面板", async ({ page }) => {
   await expect(page.getByText(name).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "组内掌握度" })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("群组讨论与群内 AI：成员可见、非成员进不来", async ({ browser }) => {
+  const stamp = Date.now();
+  const groupName = `E2E 讨论组 ${stamp}`;
+  const postText = `主帖内容 ${stamp}`;
+  const replyText = `回复内容 ${stamp}`;
+  const aiTitle = `E2E AI 会话 ${stamp}`;
+  const aiQuestion = `群里共享了什么 ${stamp}`;
+
+  // --- alice：建群、拉 bob、发帖、开群内 AI 会话 ---
+  const aliceContext = await browser.newContext();
+  const alice = await aliceContext.newPage();
+  const aliceErrors = trackErrors(alice);
+  await login(alice, "alice");
+  await alice.goto("/groups");
+  await alice.locator('form[action="/groups"] input[name="name"]').fill(groupName);
+  await Promise.all([
+    alice.waitForURL(/\/groups\/\d+$/),
+    alice.getByRole("button", { name: "创建群组" }).click(),
+  ]);
+  const groupUrl = alice.url();
+
+  await expect(alice.getByRole("heading", { name: "群组讨论" })).toBeVisible();
+  await expect(alice.getByRole("heading", { name: "群内 AI" })).toBeVisible();
+
+  await alice.locator('form[action$="/members"] input[name="username"]').fill("bob");
+  await Promise.all([
+    alice.waitForURL(/\/groups\/\d+/),
+    alice.getByRole("button", { name: "加入群组" }).click(),
+  ]);
+  await expect(alice.getByText("周博").first()).toBeVisible();
+
+  await alice.locator('form[action$="/discussion"] textarea[name="content"]').fill(postText);
+  await Promise.all([
+    alice.waitForURL(/#discussion$/),
+    alice.getByRole("button", { name: "发帖" }).click(),
+  ]);
+  await expect(alice.getByText(postText)).toBeVisible();
+  await expect(alice.getByText("林晓").first()).toBeVisible();
+
+  const thread = alice.locator(".discussion-note").filter({ hasText: postText }).first();
+  await thread.locator('input[name="content"]').fill(replyText);
+  await Promise.all([
+    alice.waitForURL(/#discussion$/),
+    thread.getByRole("button", { name: "回复" }).click(),
+  ]);
+  await expect(alice.getByText(replyText)).toBeVisible();
+
+  await alice.locator('form[action$="/ai"] input[name="title"]').fill(aiTitle);
+  await Promise.all([
+    alice.waitForURL(/\/groups\/\d+\/ai\/\d+/),
+    alice.getByRole("button", { name: "开一个 AI 会话" }).click(),
+  ]);
+  const aiUrl = alice.url();
+  await alice.locator('form[action$="/message"] textarea[name="content"]').fill(aiQuestion);
+  await Promise.all([
+    alice.waitForURL(/\/groups\/\d+\/ai\/\d+/),
+    alice.getByRole("button", { name: "发送到群组" }).click(),
+  ]);
+  await expect(alice.getByText(aiQuestion)).toBeVisible();
+  await expect(alice.locator(".chat-log")).toContainText("AI");
+  expect(aliceErrors).toEqual([]);
+  await aliceContext.close();
+
+  // --- bob：看得到讨论与 AI 问答，也能回帖 ---
+  const bobContext = await browser.newContext();
+  const bob = await bobContext.newPage();
+  const bobErrors = trackErrors(bob);
+  await login(bob, "bob");
+  await bob.goto(groupUrl);
+  await expect(bob.getByText(postText)).toBeVisible();
+  await expect(bob.getByText(replyText)).toBeVisible();
+  await bob.goto(aiUrl);
+  await expect(bob.getByText(aiQuestion)).toBeVisible();
+  expect(bobErrors).toEqual([]);
+  await bobContext.close();
+
+  // --- admin：非成员，看不到群组内容 ---
+  const adminContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  await login(admin, "admin");
+  const response = await admin.goto(groupUrl);
+  const body = await admin.content();
+  const blocked = response === null || response.status() >= 400 || !body.includes(postText);
+  expect(blocked, "非成员不应看到群组讨论内容").toBe(true);
+  await adminContext.close();
 });
 
 test("会话页可以手动关联知识点", async ({ page }) => {

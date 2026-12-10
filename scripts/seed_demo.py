@@ -124,6 +124,40 @@ def seed_knowledge_points(conn) -> int:
     return row["n"]
 
 
+def seed_mastery(conn, user_id: int) -> int:
+    """给演示学生一份测验掌握度（1–10 分），知识星云的亮度才有高有低。
+
+    分数按知识点名字确定性生成，约五分之一保留为「未评估」。
+    """
+    rows = conn.execute(
+        """
+        SELECT kp.id, kp.course_id, kp.name
+          FROM app.knowledge_points kp
+          JOIN app.course_members cm
+            ON cm.course_id = kp.course_id AND cm.user_id = %s
+         ORDER BY kp.id
+        """,
+        (user_id,),
+    ).fetchall()
+    count = 0
+    for row in rows:
+        digest = sum(ord(ch) * (i + 1) for i, ch in enumerate(row["name"]))
+        if digest % 5 == 0:
+            continue
+        score = 1 + digest % 10
+        conn.execute(
+            """
+            INSERT INTO app.knowledge_mastery
+                (user_id, course_id, knowledge_point_id, score, last_score, sample_count)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT DO NOTHING
+            """,
+            (user_id, row["course_id"], row["id"], score, score, 1 + digest % 4),
+        )
+        count += 1
+    return count
+
+
 def seed_tag_edges(conn, user_id: int) -> int:
     names = {name for pair in DEMO_TAG_EDGES for name in pair}
     rows = conn.execute(
@@ -399,6 +433,9 @@ def main() -> int:
 
         knowledge_point_count = seed_knowledge_points(conn)
         print(f"seeded knowledge points: {knowledge_point_count}")
+
+        mastery_count = seed_mastery(conn, user_ids["alice"])
+        print(f"seeded knowledge mastery: {mastery_count}")
 
         edge_count = seed_tag_edges(conn, user_ids["alice"])
         print(f"seeded tag prerequisites: {edge_count}")
