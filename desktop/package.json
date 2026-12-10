@@ -1,7 +1,7 @@
 {
   "name": "learning-space-desktop",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "学习空间本地桌面壳（Tauri 2）",
   "scripts": {
     "dev": "tauri dev",

@@ -324,19 +324,19 @@ CI（`.github/workflows/desktop.yml`，仅 `workflow_dispatch` 与 `v*` 触发�
   手机真机（扫描二维码、导入、复习）仍需在同一 Wi-Fi 下人工验收；访客网络/AP 隔离无法访问。
 - **体积报告**：`packaging/build.py` 与 desktop workflow 已输出资源与安装包体积；后续接入发布门槛。
 
-## 11. 发布步骤（0.13.0）
+## 11. 发布步骤（0.14.0）
 
 MVP 不接入自动更新，按以下顺序手动发版：
 
 1. 确认主分支 CI（`ci.yml`）与 `Desktop packaging` 的 Windows/macOS 两个 job 都通过；
    下载 artifacts：`windows-nsis` 的 `*.exe` 与 `macos-dmg` 的 `*.dmg`。
 2. 版本号：`pyproject.toml`、`app/mcp_server.py`、`desktop/package.json`、`desktop/package-lock.json`、
-   `desktop/src-tauri/{Cargo.toml,Cargo.lock,tauri.conf.json}` 保持一致（当前 `0.13.0`）。
-3. 打标签 `v0.13.0` 并推送，触发 `Desktop packaging` 重新构建（标签构建用于留档）。
+   `desktop/src-tauri/{Cargo.toml,Cargo.lock,tauri.conf.json}` 保持一致（当前 `0.14.0`）。
+3. 打标签 `v0.14.0` 并推送，触发 `Desktop packaging` 重新构建（标签构建用于留档）。
 4. 在 GitHub Release 上传 NSIS、DMG 与 `size-report.md`，附 SHA-256：
    `certutil -hashfile <安装包> SHA256`（Windows）或 `shasum -a 256 <dmg>`（macOS）。
 5. 发布说明至少包含：Windows SmartScreen / macOS Gatekeeper 绕过方式、数据目录位置、
-   LAN 共享的安全边界、从 0.12.0 升级无新迁移；更早版本首次启动会自动备份并执行迁移 016（课程资料表）。
+   LAN 共享的安全边界、从 0.13.0 升级会备份并执行迁移 017（群组讨论与群内 AI）。
 
 升级安装会覆盖程序资源，但保留 `LS_HOME`；首次启动检测到待执行迁移时先备份再迁移。
 
