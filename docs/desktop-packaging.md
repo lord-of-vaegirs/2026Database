@@ -302,12 +302,12 @@ CI（`.github/workflows/desktop.yml`，仅 `workflow_dispatch` 与 `v*` 触发�
 
 | 项目 | 预算 | 当前实测 | 判断 |
 | --- | --- | --- | --- |
-| Windows 安装包 | ≤120 MB | **38.1 MiB**（NSIS，x64，0.13.0） | 通过 |
+| Windows 安装包 | ≤120 MB | **38.3 MiB**（NSIS，x64，0.14.0） | 通过 |
 | Windows 安装后 | ≤350 MB | 约 115 MiB（资源 105.8 MiB + 主程序约 9.6 MiB） | 通过 |
-| macOS DMG | ≤150 MB | **57.8 MiB**（DMG，arm64，0.13.0） | 通过 |
-| 首次启动 | 可接受 | 构建内 `--smoke` Windows 19.4 s / macOS 4.5 s | 通过 |
+| macOS DMG | ≤150 MB | **57.3 MiB**（DMG，arm64，0.14.0） | 通过 |
+| 首次启动 | 可接受 | 构建内 `--smoke` Windows 7.8 s / macOS 3.9 s | 通过 |
 
-安装包体积与构建内 `--smoke` 耗时来自 0.13.0 的 Windows / macOS CI 构建（2026-12-05）；安装后首次启动
+安装包体积与构建内 `--smoke` 耗时来自 0.14.0 的 Windows / macOS CI 构建（2026-12-10）；安装后首次启动
 与热启动数据来自本机 Windows 11 x64 安装实测（2026-10-29，0.2.0，流程未变）。安装到含中文的目录、
 数据目录也使用中文路径时，`--smoke` 同样通过；`initdb` 前会为两者建立 `subst` 盘符。
 
@@ -341,105 +341,112 @@ MVP 不接入自动更新，按以下顺序手动发版：
 升级安装会覆盖程序资源，但保留 `LS_HOME`；首次启动检测到待执行迁移时先备份再迁移。
 
 2026-10-29 已按上述流程发布
-[v0.2.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.2.0)：NSIS 36.2 MiB
+[v0.2.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.2.0)：NSIS 36.2 MiB
 （SHA-256 `7ff0b5ab…f379d`）、DMG 46.1 MiB（`3b5c414f…869b`），并附体积报告与
 `SHA256SUMS.txt`。人工验收（真机手机、干净 Windows 用户机、Mac Gatekeeper）仍待完成。
 
-2026-10-30 发布 [v0.3.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.3.0)：
+2026-10-30 发布 [v0.3.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.3.0)：
 NSIS 36.9 MiB（SHA-256 `1d3fc674…503115`）、DMG 47.1 MiB（`d173d524…668629`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 7.3–7.7 s、macOS 2.2 s。
 本版新增本地工具会话直读（Codex CLI / opencode / Qoder CLI），从 0.2.0 升级时首次启动
 自动备份并执行迁移 011；Mac 真机人工验收仍待完成。
 
-2026-11-25 发布 [v0.4.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.4.0)：
+2026-11-25 发布 [v0.4.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.4.0)：
 NSIS 37.5 MiB（SHA-256 `483ccd67…eb034c`）、DMG 57.1 MiB（`25abbeb3…db72d6`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 7.8 s、macOS 4.2 s。
 本版新增 AI 学习、知识点掌握度、AI 服务配置、供应商环境变量兼容与 Neo UI；修复桌面退出卡死；
 macOS 运行时补齐 `pgcrypto` / OpenSSL。从 0.3.0 升级时首次启动自动备份并执行迁移 013/014；
 Mac 真机人工验收仍待完成。
 
-2026-11-25 发布 [v0.4.1](https://github.com/ycl-berserk/2026Database/releases/tag/v0.4.1)：
+2026-11-25 发布 [v0.4.1](https://github.com/ycl-berserk/learning-space/releases/tag/v0.4.1)：
 NSIS 37.5 MiB（SHA-256 `e0e75c1e…415d1a`）、DMG 55.9 MiB（`893cc882…f30630f`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 8.0 s、macOS 4.0 s。
 本版修复理论答疑上下文自引用：上下文只取该课程已导入的对话，AI 学习会话不计入；
 新建理论会话显示实际载入片段数。0.4.0 → 0.4.1 无新迁移，覆盖安装即可。
 
-2026-12-01 发布 [v0.5.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.5.0)：
+2026-12-01 发布 [v0.5.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.5.0)：
 NSIS 38.0 MiB（SHA-256 `d9501f62…e3b6ce`）、DMG 58.1 MiB（`ba263fbc…5dbff0f`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 4.8 s、macOS 3.8 s。
 本版重排信息架构（今天/课程/会话/复习/数据库）、会话按导入对话与 AI 学习分类、
 系统内统一渲染 Markdown，并把 README 与报告改为数据库主线；同时修复 macOS 改动在 Windows
 上的 `RunEvent::Reopen` 编译错误。0.4.1 → 0.5.0 无新迁移，覆盖安装即可。
 
-2026-12-01 发布 [v0.6.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.6.0)：
+2026-12-01 发布 [v0.6.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.6.0)：
 NSIS 38.0 MiB（SHA-256 `6e50add6…c0a528`）、DMG 58.1 MiB（`48430817…a0e71f`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 24.0 s（含迁移 015 回填）、macOS 6.5 s。
 本版新增群组共享（课程/会话/知识点）、课程级知识点与 AI 抽取建议、两类对话拆分，并提供
 `APP_ENV=lan` 局域网部署与 `deploy/` 脚本。0.5.0 → 0.6.0 会执行迁移 015，首次启动自动备份。
 
-2026-12-01 发布 [v0.6.1](https://github.com/ycl-berserk/2026Database/releases/tag/v0.6.1)：
+2026-12-01 发布 [v0.6.1](https://github.com/ycl-berserk/learning-space/releases/tag/v0.6.1)：
 NSIS 38.1 MiB（SHA-256 `32a55018…a691b3`）、DMG 58.1 MiB（`8a19fa55…ed0ac`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 8.0 s、macOS 4.9 s。
 本版修复 0.6.0 Docker 镜像缺少 `markdown-it-py` 导致容器启动失败，并新增
 `requirements.txt` 与 `pyproject.toml` 的同步校验；无新迁移。
 
-2026-12-01 发布 [v0.7.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.7.0)：
+2026-12-01 发布 [v0.7.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.7.0)：
 NSIS 38.1 MiB（SHA-256 `9b4eb76b…2aaa24`）、DMG 58.9 MiB（`c27b0be7…8dab85`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 8.3 s、macOS 4.7 s。
 本版新增组内掌握度看板（只看聚合、少于 2 人作答不展示分数）、批量建号脚本与学生上手指南。
 无新迁移，但新增 `t2s` 视图，Docker 升级后需重跑 `scripts/init_db.py --skip-test`。
 
-2026-12-01 发布 [v0.8.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.8.0)：
+2026-12-01 发布 [v0.8.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.8.0)：
 NSIS 38.1 MiB（SHA-256 `f5309805…3e5a41a`）、DMG 58.1 MiB（`a0f26e39…1238da8`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 9.8 s、macOS 4.3 s。
 本版只做信息架构去重：AI 学习并入课程详情、标签更名主题标签、会话跳转统一、
 今天页与群组页减负；无新迁移和新视图。
 
-2026-12-01 发布 [v0.9.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.9.0)：
+2026-12-01 发布 [v0.9.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.9.0)：
 NSIS 38.0 MiB（SHA-256 `ec864e6f…12aedf`）、DMG 58.1 MiB（`863a112a…fab5bb3`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 11.1 s、macOS 5.4 s。
 本版新增登录页「查看课程测试账号」入口（`/demo-accounts`）：读取服务器
 `deploy/accounts/demo-accounts.csv`（0644、已 gitignore），由 `SHOW_DEMO_ACCOUNTS` 控制开关；
 无新迁移和新视图，桌面模式默认不开启。
 
-2026-12-02 发布 [v0.10.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.10.0)：
+2026-12-02 发布 [v0.10.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.10.0)：
 NSIS 38.1 MiB（SHA-256 `4717669b…86caf1`）、DMG 58.1 MiB（`eedfba12…3d40d`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 8.6 s、macOS 4.5 s。
 本版把桌面端拆成**本地空间 / 服务器空间**：首次启动选择，托盘随时切换；本地空间离线、
 暖色皮肤，服务器空间直接加载网页端；两套身份按 origin 隔离，数据不自动同步。
 旧配置缺 `space` 字段按本地处理；无新迁移和新视图。
 
-2026-12-02 发布 [v0.10.1](https://github.com/ycl-berserk/2026Database/releases/tag/v0.10.1)：
+2026-12-02 发布 [v0.10.1](https://github.com/ycl-berserk/learning-space/releases/tag/v0.10.1)：
 NSIS 38.1 MiB（SHA-256 `e1741ceb…df2c81`）、DMG 57.8 MiB（`dc664f56…36f66f`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 7.7 s、macOS 4.7 s。
 本版只给本地空间换肤：三层模糊色团缓慢漂移 + 阳光与纸面颗粒，面板半透明暖纸色，
 修正默认按钮与侧栏退出登录的可读性；`prefers-reduced-motion` 停用动画。
 无后端改动、无新迁移。
 
-2026-12-02 发布 [v0.11.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.11.0)：
+2026-12-02 发布 [v0.11.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.11.0)：
 NSIS 38.1 MiB（SHA-256 `4c05c51e…98bdd`）、DMG 58.1 MiB（`f64ea19a…6deda`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 9.6 s、macOS 3.6 s。
 本版把本地空间改为「本地书房」纸面主题：宋体标题、细线分区、手写便签与朱印，
 登录页与移动端同步；服务器空间不变。Service Worker 静态资源改为网络优先并升到 v7，
 修复覆盖升级后仍显示旧 CSS。无新迁移、无后端接口变化。
 
-2026-12-03 发布 [v0.11.1](https://github.com/ycl-berserk/2026Database/releases/tag/v0.11.1)：
+2026-12-03 发布 [v0.11.1](https://github.com/ycl-berserk/learning-space/releases/tag/v0.11.1)：
 NSIS 38.1 MiB（SHA-256 `fc372095…acd9c`）、DMG 58.1 MiB（`0c13e0e0…ad16e3`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 7.9 s、macOS 5.3 s。
 本版修复出题练习把 `source` 插入留在外层事务、调用模型期间持锁导致整站卡死的问题；
 模型调用前提交只读事务，连接池增加 5 秒 `lock_timeout`。无新迁移、无新视图。
 
-2026-12-04 发布 [v0.12.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.12.0)：
+2026-12-04 发布 [v0.12.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.12.0)：
 NSIS 38.1 MiB（SHA-256 `d1f0ccc4…059cfa`）、DMG 57.8 MiB（`36a11a5a…8076ca`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 8.0 s、macOS 3.7 s。
 本版新增课程资料：按大纲录入教材、把 AI 回答存为课程资料、答疑可向 Crossref 主动联网补充；
 同时修复空资料出题、离线反义评分与「待整理」筛选。0.11.1 → 0.12.0 会执行迁移 016，
 首次启动自动备份；服务器端已同步部署同一版本。
 
-2026-12-05 发布 [v0.13.0](https://github.com/ycl-berserk/2026Database/releases/tag/v0.13.0)：
+2026-12-05 发布 [v0.13.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.13.0)：
 NSIS 38.1 MiB（SHA-256 `df24442f…13e885`）、DMG 57.8 MiB（`5fafbda3…a6195`），
 体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 19.4 s、macOS 4.5 s。
 本版新增错题本：未解决疑问、AI 答错、出题低分与复习答错的卡按知识点聚合，
 首页显示优先级最高的三个知识点，可直接弄懂了、出复习卡或回跳原消息；
 复用现有批注、复习与答题数据，无新迁移。0.12.0 → 0.13.0 覆盖安装即可。
 网页端已同步部署 v0.13.0。
+
+2026-12-10 发布 [v0.14.0](https://github.com/ycl-berserk/learning-space/releases/tag/v0.14.0)：
+NSIS 38.3 MiB（SHA-256 `150002f6…f726f9a9`）、DMG 57.3 MiB（`9b03a3f9…e7eb18be`），
+体积报告与 `SHA256SUMS.txt` 一并上传。构建内 smoke：Windows 7.8 s、macOS 3.9 s。
+本版合并队友 PR：知识星云把课程知识点画成星图；群组新增讨论区与全群可见的群内 AI；
+同时修复检索 NUL 参数、窄屏先修图溢出与 422 错误页。0.13.0 → 0.14.0 会执行迁移 017，
+首次启动自动备份。网页端已同步部署 v0.14.0。

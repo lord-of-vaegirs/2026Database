@@ -27,11 +27,12 @@ A lot of learning now happens inside chat logs, but those logs are ephemeral: ha
 - **Organize** — courses, sources, conversations, messages, tags, knowledge points, annotations, and groups.
 - **Search** — `pg_trgm` lexical candidates plus pgvector HNSW semantic candidates, fused with reciprocal rank fusion (RRF); includes a Recall@K / MRR evaluation script.
 - **Review** — FSRS scheduling with row locks and idempotent review events; quiz-based mastery updates (`0.6 × old + 0.4 × new`).
+- **Mistake book** — `/error-book` groups unresolved questions, marked AI mistakes, low quiz scores, and review lapses by knowledge point with weighted priority; mark understood, create a review card, or jump back to the source message.
 - **Knowledge nebula** — per-course star map at `/courses/{id}/nebula`: each knowledge point is a star whose brightness is your quiz mastery; links come from shared conversations, shared tags, or the tag prerequisite graph; views for tag clusters and weak points.
 - **Ask your data** — natural language → SQL with four gates: AST whitelist, `EXPLAIN` cost cap, read-only role, and row-level visibility. Unsafe queries are rejected, not "best effort".
 - **Agent interface** — read-only MCP stdio server; an explicit `annotate` scope is required for writes.
 - **Desktop** — Tauri v2 app with local/server spaces and Windows NSIS / macOS DMG builds.
-- **Groups** — share courses, conversations, or knowledge points with `read` / `comment` scopes; group mastery view suppresses small samples.
+- **Groups** — share courses, conversations, or knowledge points with `read` / `comment` scopes; group mastery view suppresses small samples; group discussions and a shared group AI session keep Q&A visible to the whole group.
 - **Manage** — delete course conversations, render LaTeX in messages, and reschedule early reviews without duplicating the queue.
 
 ## Architecture
