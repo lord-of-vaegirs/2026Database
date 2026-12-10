@@ -1,7 +1,7 @@
 # 项目交接：Learning Space（下一个对话先读这里）
 
 > 更新时间：2026-12-04
-> 当前基线：`v0.13.0`（tag `c95c837`；Windows NSIS / macOS DMG 已发布）；31 张表、25 个视图、26 个触发器、95 个索引、519 个 pytest、44/44 验收
+> 当前基线：`v0.13.0`（tag `c95c837`；Windows NSIS / macOS DMG 已发布）；31 张表、25 个视图、26 个触发器、95 个索引、525 个 pytest、44/44 验收
 > 远程：`https://github.com/ycl-berserk/2026Database`
 > 工作区：`main` 与 `origin/main` 同步；v0.6.0 发布群组共享、课程级知识点、两类对话与局域网部署；v0.6.1 修复 Docker 镜像依赖；v0.7.0 增加组内掌握度看板与服务器运营脚本；v0.8.0 做信息架构去重；v0.9.0 增加登录页测试账号入口；0.10.0 桌面端支持本地/服务器双空间；0.10.1 本地空间换成暖色背景；0.11.0 本地空间改为「本地书房」纸面主题，并修复 Service Worker 升级后缓存旧 CSS 的问题；0.11.1 修复出题练习的事务泄漏导致的整站卡死。0.12.0 发布课程资料、回答入库与 Crossref 联网答疑，修复空资料出题、离线评分与待整理筛选；网页端已同步部署到 `10.47.242.126:8000`。0.13.0 新增错题本（疑问 / AI 答错 / 低分题 / 不稳的卡按知识点聚合），网页端与桌面端均已发布。
 >
@@ -35,7 +35,7 @@
 | 触发器 | 26 个 |
 | 索引 | 95 个 |
 | 知识先修边 | 32 条，6 个连通分量 |
-| pytest | 519 个（274 单元 + 245 集成） |
+| pytest | 525 个（274 单元 + 251 集成） |
 | Playwright E2E | 15 个带断言的用例 |
 | `scripts/verify.py` | 44/44 PASS |
 | 演示规模 | 5 门课、30 个会话、420 条消息、66 条批注、59 个标签、5 个导入批次 |
@@ -45,7 +45,7 @@
 ```bash
 .venv/Scripts/python.exe -m ruff check .        # 全绿
 .venv/Scripts/python.exe -m pyright app         # 0 errors
-.venv/Scripts/python.exe -m pytest -q           # 519 passed
+.venv/Scripts/python.exe -m pytest -q           # 525 passed
 .venv/Scripts/python.exe scripts/verify.py      # 44/44 PASS
 ```
 
