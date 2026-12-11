@@ -28,6 +28,7 @@ docs/汇报-preview.pdf
 # 汇报
 report-deck/
 *.pptx
+*.docx
 # macos 无用产物
 .DS_Store
 # 服务器测试账号（不要提交）
