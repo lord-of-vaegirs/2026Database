@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from ..errors import ConflictError, NotFoundError, PermissionDenied, ValidationError
-from ..permissions import can_access_conversation, get_course_role
+from ..permissions import get_course_role
 from ..text import clean_query
 
 MAX_NAME = 60
@@ -340,6 +340,31 @@ def _can_share_course(conn, user_id: int, course_id: int) -> bool:
     return get_course_role(conn, course_id, user_id) is not None
 
 
+def _can_share_conversation(conn, user_id: int, conversation_id: int) -> bool:
+    """只允许分享自己有直接访问权的会话：本人来源，或所属课程成员。
+
+    不能把「因为群组 A 共享才看到」的会话再转发到群组 B——那会把资源
+    静默扩散到原分享者没有同意的范围。UI 的候选列表也遵循同一规则。
+    """
+    row = conn.execute(
+        """
+        SELECT 1
+          FROM app.conversations v
+          JOIN app.sources s ON s.id = v.source_id
+         WHERE v.id = %s
+           AND (
+                s.owner_id = %s
+                OR (v.course_id IS NOT NULL AND EXISTS (
+                    SELECT 1 FROM app.course_members cm
+                     WHERE cm.course_id = v.course_id AND cm.user_id = %s
+                ))
+           )
+        """,
+        (conversation_id, user_id, user_id),
+    ).fetchone()
+    return row is not None
+
+
 def share_course(conn, user: dict, group_id: int, course_id: int) -> None:
     require_member(conn, group_id, user["id"])
     if not _can_share_course(conn, user["id"], course_id):
@@ -356,8 +381,8 @@ def share_course(conn, user: dict, group_id: int, course_id: int) -> None:
 
 def share_conversation(conn, user: dict, group_id: int, conversation_id: int) -> None:
     require_member(conn, group_id, user["id"])
-    if not can_access_conversation(conn, conversation_id, user["id"]):
-        raise PermissionDenied("你没有这个会话的访问权限")
+    if not _can_share_conversation(conn, user["id"], conversation_id):
+        raise PermissionDenied("你没有这个会话的直接访问权限")
     conn.execute(
         """
         INSERT INTO app.group_conversations (group_id, conversation_id, shared_by)

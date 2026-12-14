@@ -1,4 +1,4 @@
-const CACHE_NAME = "ls-shell-v7";
+const CACHE_NAME = "ls-shell-v8";
 const SHELL = [
   "/static/app.css",
   "/static/app.js",

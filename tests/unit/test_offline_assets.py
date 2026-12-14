@@ -65,7 +65,7 @@ def test_app_script_queues_drafts_and_review_outbox():
 
 def test_service_worker_cache_version_bumped():
     body = _read(STATIC / "sw.js")
-    assert 'CACHE_NAME = "ls-shell-v7"' in body
+    assert 'CACHE_NAME = "ls-shell-v8"' in body
 
 
 def test_offline_reader_denies_admin_message_bodies():

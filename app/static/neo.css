@@ -924,6 +924,55 @@ input:focus, select:focus, textarea:focus {
 .advanced-body { display: grid; gap: 16px; padding: 20px 24px 24px; }
 .advanced-body h3 { font-size: 14px; font-weight: 900; margin-top: 4px; }
 
+/* ---------- desktop local-space badges (Neo-Brutalism) ---------- */
+.space-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 2px solid var(--nb-yellow);
+  border-radius: 2px;
+  background: #1b1b1b;
+  color: #fffdf4;
+}
+.space-badge svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  color: var(--nb-yellow);
+}
+.space-badge strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--nb-yellow);
+  line-height: 1.25;
+}
+.space-badge small {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #d6cfbd;
+  line-height: 1.3;
+}
+.local-chip {
+  margin: 4px 0 0;
+  padding: 4px 10px;
+  border: 2px solid #101010;
+  border-radius: 2px;
+  background: var(--nb-yellow);
+  color: #101010;
+  box-shadow: 2px 2px 0 #101010;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+.dashboard-side {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+
 /* ---------- mobile shell ---------- */
 .mobile-bar {
   background: var(--nb-yellow);
