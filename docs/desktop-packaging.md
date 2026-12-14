@@ -271,7 +271,7 @@ CI（`.github/workflows/desktop.yml`，仅 `workflow_dispatch` 与 `v*` 触发�
 
 | 空间 | 数据位置 | 身份 | 网络 | 界面 |
 | --- | --- | --- | --- | --- |
-| **本地空间** | 本机 `pgdata`，不上传 | 本地管理员（首次 `/setup` 创建） | 可离线；AI 需自己配 Key | 暖色「本地空间」皮肤，侧栏有「数据只在这台电脑」标识 |
+| **本地空间** | 本机 `pgdata`，不上传 | 本地管理员（首次 `/setup` 创建） | 可离线；AI 需自己配 Key | 与网页端统一的 Neo-Brutalism 风格，侧栏和登录页保留「本地空间 · 数据只在这台电脑」标识 |
 | **服务器空间** | 课程服务器 | 服务器账号（如 `team01`） | 需要局域网/VPN | 服务器自己的网页端，与浏览器完全一致 |
 
 要点：
@@ -292,9 +292,7 @@ CI（`.github/workflows/desktop.yml`，仅 `workflow_dispatch` 与 `v*` 触发�
 - `space` 显式为 `null` 表示还没选过，重启仍显示选择页；
 - 也可以命令行直接指定：`learning-space-desktop.exe --server http://10.47.242.126:8000` 或 `--local`。
 
-实现入口：`desktop/src-tauri/src/lib.rs` 的 `set_space` / `show_space_window` / `stop_local_services`，选择页是 `desktop/ui/space.html`；本地皮肤是 `app/static/local-space.css`，仅在 `LS_DESKTOP_MODE=1` 时加载（服务器空间仍用 `neo.css`）。
-
-本地空间的界面是「本地书房」：一张摊在书桌上的纸，宋体大标题、细线分区、手写便签与朱印；左上角有一团很慢的暖光（46 秒一次）在纸面上移动，另有一层极淡的纸纤维纹理。`prefers-reduced-motion: reduce` 时暖光停用；窄屏隐藏便签、保留纸面与标题。
+实现入口：`desktop/src-tauri/src/lib.rs` 的 `set_space` / `show_space_window` / `stop_local_services`，选择页是 `desktop/ui/space.html`；本地空间与服务器空间统一加载 `app/static/neo.css`（Neo-Brutalism 风格），并通过侧栏 `.space-badge` 与登录页 `.local-chip` 标识本地空间。
 
 ---
 

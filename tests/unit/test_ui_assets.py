@@ -223,3 +223,17 @@ def test_frontend_budget_and_reduced_motion():
     css = _read(STATIC / "app.css") + _read(STATIC / "neo.css")
     assert "prefers-reduced-motion" in css
     assert ":focus-visible" in css
+
+
+def test_desktop_mode_uses_unified_neo_theme():
+    base = _read(TEMPLATES / "base.html")
+    login = _read(TEMPLATES / "login.html")
+    dashboard = _read(TEMPLATES / "dashboard.html")
+    assert "/static/neo.css?v=" in base
+    assert "/static/neo.css?v=" in login
+    assert "local-space.css" not in base
+    assert "local-space.css" not in login
+    assert "space-local" not in base
+    assert "space-local" not in login
+    assert "local-masthead" not in dashboard
+    assert not (STATIC / "local-space.css").exists()
