@@ -16,52 +16,6 @@
 {% endblock %}
 
 {% block content %}
-{% if desktop_mode and not is_admin %}
-<section class="local-masthead">
-  <div class="local-mast-copy">
-    <div class="local-date">
-      {{ today.strftime('%Y 年 %m 月 %d 日') }}
-      <span class="local-date-rule"></span>
-      本地书房
-    </div>
-    <h1 class="local-greeting">
-      {{ greeting }}，{{ current_user.display_name }}
-      <svg class="local-wave" viewBox="0 0 150 9" fill="none" aria-hidden="true">
-        <path d="M2 6 C 16 1 30 9 44 5 C 58 1 72 9 86 5 C 100 1 114 9 128 5 C 138 2 144 4 148 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".55"/>
-      </svg>
-    </h1>
-    <p class="local-lede">
-      把散落的问答，慢慢收进自己的书房。
-      {% if stats.inbox_count %}今天还有 {{ stats.inbox_count }} 段对话待归类{% if stats.due_today_count %}，{{ stats.due_today_count }} 条复习到期{% endif %}。{% endif %}
-    </p>
-    <div class="local-mast-actions">
-      <a class="btn btn-primary" href="{{ '/conversations/' ~ recent[0].id if recent else '/imports' }}">
-        {{ '继续上次的会话' if recent else '导入第一段对话' }}
-      </a>
-      <a class="local-text-action" href="/imports">导入聊天记录</a>
-      <a class="local-text-action" href="/text2sql">用一句话查库</a>
-    </div>
-    <button class="local-search" type="button" data-search-open
-            aria-haspopup="dialog" aria-controls="global-search">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-        <circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/>
-      </svg>
-      <span>搜索会话、知识点、批注</span>
-      <kbd>/</kbd>
-    </button>
-  </div>
-
-  <aside class="local-note" aria-label="今日便签">
-    <span class="local-note-label">今日便签</span>
-    <p>今天有 {{ stats.inbox_count }} 段对话待归类，{{ stats.due_today_count }} 条复习到期。<br/>剩下的，明天再说。</p>
-    <div class="local-note-foot">
-      <span>{{ today.strftime('%m / %d') }} · 午后</span>
-      <span class="local-seal">本地</span>
-    </div>
-  </aside>
-</section>
-{% endif %}
-
 {% if is_admin %}
   <section class="stat-grid">
     <div class="stat-card">

@@ -7,13 +7,9 @@
   <title>登录 · {{ app_name }}</title>
   <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
   <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
-  {% if desktop_mode %}
-  <link rel="stylesheet" href="/static/local-space.css?v={{ asset_version }}">
-  {% else %}
   <link rel="stylesheet" href="/static/neo.css?v={{ asset_version }}">
-  {% endif %}
 </head>
-<body class="login-page{% if desktop_mode %} space-local{% endif %}">
+<body class="login-page">
   {% include "partials/desktop_frame.html" %}
   <main class="login-shell">
     <section class="login-card card" aria-labelledby="login-title">
